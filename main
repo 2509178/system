@@ -143,7 +143,7 @@ except (ImportError, ModuleNotFoundError) as MsvcrtError:
         sys.exit(1)
 
     print("\033[31m⛔检测到电脑非windows系统，无法导入模块，以上问题敬请谅解！\033[0m]")
-    print("如获取源代码，请访问\033[4m https://www.doubao.com/chat/38411010550587906 \033[0m 以获取源代码")
+    print("如获取源代码，请访问\033[4m https://github.com/2509178/system \033[0m 以获取源代码")
     print("具体内容请致电\033[4m 15723237840\033[0m")
     print("或发送邮箱\033[4m xonghexitong123@126.com\033[0m")
     print("\033[1;93;40m🥺 我很孤独，只有我一个人在编程，没有人知道我的爱好，这个系统已经很庞大了，别人总是说不是我写的，希望你们能支持我，把这个系统发扬出去\033[0m")
@@ -164,7 +164,7 @@ except (ImportError, ModuleNotFoundError) as MsvcrtError:
             root = tkinter.Tk()
             root.withdraw()
             root.clipboard_clear()
-            root.clipboard_append("https://www.doubao.com/chat/38411010550587906")
+            root.clipboard_append("https://github.com/2509178/system")
             print("\033[32m✅ 已成功复制到剪切板！\033[0m")
             print("即将关闭系统...")
             for count_down in range(3, 0, -1):
