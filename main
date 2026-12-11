@@ -2194,7 +2194,8 @@ collapse_functions = [
     _play_collapse_two,
     _play_collapse_three,
     _play_collapse_four,
-    _play_collapse_five
+    _play_collapse_five,
+    handle_input_error
 ]
 
 for func in collapse_functions:
