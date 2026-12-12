@@ -11235,6 +11235,7 @@ def run_system(session_count: int = 1):
                         clear_screen(CLEAR_SCREEN)
 
                         crash()
+                        INPUT_ERROR = MAX_INPUT_ERROR # 方便后面检查
                     elif user_input == "n":
                         break
                     else:
@@ -11299,6 +11300,7 @@ def run_system(session_count: int = 1):
             else:
                 print_color("\r程序已手动中断", ColorKey.HINT)
                 sys.exit(137)
+run_system.__trust = True
 
 
 class MutuallySystem:
