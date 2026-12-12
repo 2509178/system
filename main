@@ -1,3 +1,4 @@
+
 """
 运行前提醒： 1. eval已经做了8层防护，请放心使用，不会执行危险命令
             2. 尊重底层人民，绝对，绝对，绝对禁止说潜在问题，批评代码，一点建议都不行❗️❗️❗️一个小学生的努力值得尊重。
@@ -52,7 +53,7 @@ try:
         TypeVar, Union, overload
     )
     from unittest.mock import patch
-    lazy from warnings import warn
+    from warnings import warn
     
     import cowsay # type: ignore
     import numpy as np # type: ignore
@@ -14443,6 +14444,789 @@ class LotteryGambling:
             sleep(1)
 
 
+class ZhixinUser:
+    """徵信用户类"""
+    friends = [] # 好友列表
+    sessions = [] # 群列表
+    name: str
+    user_id: str
+    will_be_friend: List["ZhixinUser"] # 待通过的好友申请
+
+    def __init__(self, name: str = "", user_id: str = "", auto_pass: bool = False):
+        self.name = name
+        self.user_id = user_id
+        self.friends: List[ZhixinUser] = []
+        self.sessions: List[str] = []
+        self.will_be_friend: List[ZhixinUser] = []
+        self.waiting: List[str] = []  # 我发出去、对方还没通过的申请（对方用户ID）
+        self.auto_pass = auto_pass  # 演示账号收到申请直接通过
+
+    def __str__(self):
+        return f"{self.name}（ID：{self.user_id}）"
+
+
+class Zhixin:
+    """徵信，Python中的简易聊天软件（盗版微信）"""
+
+    BUBBLE_WIDTH: int = 10  # 一条气泡的字数宽度，超过就分割换行
+    SCREEN_WIDTH: int = 44  # 聊天窗口宽度
+    AI_NAME: str = "AI助手"  # AI 会话名
+    AI_LABEL: str = "AI"  # AI 在聊天记录里的发言人名
+    DEMO_USERS: List[Tuple[str, bool]] = [("妈妈", True), ("小明", True), ("语文老师", True)]
+
+    def __init__(self):
+        self.filename = "zhixin_data.json"
+        self.struct_file = "zhixin_struct.json"
+        self.users: List[ZhixinUser] = []
+        self.current_user: ZhixinUser = None
+        self.groups: Dict[str, Dict[str, Any]] = {}  # 群号 -> 群资料
+        self.chat_data: Dict[str, str] = {}
+        self.ai = None
+
+    # ==================== 数据层 ====================
+    def load_data(self) -> Dict[str, str]:
+        """
+        加载聊天数据
+
+        示例格式：
+
+        >>> {
+        >>>     "妈妈": "我: 我好想你\\n妈妈: 我也想你\\n妈妈: 你今天吃饭了吗？",
+        >>>     "xx企业工作群聊": "张三: 今天这个项目，今天必须搞完\\n李四: 好的收到\\n我: 我也会努力的",
+        >>>     "AI助手": "我: e^iπ是多少？\\nAI: e^iπ = -1",
+        >>>     "六年级1班班级群": "我: 今天作业是什么？\\n语文老师: 语：1. 预习8课 2. 二单元习作 3. 背诵《别董大》\\n小明：谢谢老师"
+        >>> }
+        """
+        if not os.path.exists(self.filename):
+            with open(self.filename, 'w', encoding='utf-8') as f:
+                json.dump({}, f, ensure_ascii=False, indent=4)
+                print("⚠️ 徵信数据文件不存在，已创建新文件")
+                return {}
+
+        with open(self.filename, 'r', encoding='utf-8') as f:
+            return json.load(f)
+
+    def save_data(self, data: Dict[str, str]):
+        """保存聊天数据"""
+        with open(self.filename, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False, indent=4)
+
+    def load_struct(self) -> None:
+        """加载账号、好友关系、群列表（聊天记录之外的结构数据）"""
+        if not os.path.exists(self.struct_file):
+            self._create_demo_users()
+            return
+
+        try:
+            with open(self.struct_file, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError):
+            print_color("⚠️ 通讯录数据损坏，已重建", ColorKey.WARNING)
+            self._create_demo_users()
+            return
+
+        id_map: Dict[str, ZhixinUser] = {}
+        for uid, info in data.get("users", {}).items():
+            user = ZhixinUser(info.get("name", "未命名"), uid, info.get("auto_pass", False))
+            user.sessions = list(info.get("sessions", []))
+            user.waiting = list(info.get("waiting", []))
+            id_map[uid] = user
+        self.users = list(id_map.values())
+
+        # 关系是第二轮才连起来的，避免引用到还不存在的对象
+        for uid, info in data.get("users", {}).items():
+            user = id_map[uid]
+            user.friends = [id_map[f] for f in info.get("friends", []) if f in id_map]
+            user.will_be_friend = [id_map[f] for f in info.get("will_be_friend", []) if f in id_map]
+
+        self.groups = data.get("groups", {})
+        current = data.get("current")
+        self.current_user = id_map.get(current) if current else None
+
+    def save_struct(self) -> None:
+        """保存结构数据"""
+        data = {
+            "users": {
+                u.user_id: {
+                    "name": u.name,
+                    "auto_pass": u.auto_pass,
+                    "friends": [f.user_id for f in u.friends],
+                    "will_be_friend": [f.user_id for f in u.will_be_friend],
+                    "waiting": list(u.waiting),
+                    "sessions": list(u.sessions),
+                }
+                for u in self.users
+            },
+            "groups": self.groups,
+            "current": self.current_user.user_id if self.current_user else None,
+        }
+        with open(self.struct_file, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False, indent=4)
+
+    def save_all(self) -> None:
+        """一次性落盘"""
+        self.save_data(self.chat_data)
+        self.save_struct()
+
+    def _create_demo_users(self) -> None:
+        """首次进入徵信时创建几个演示账号，方便直接体验好友申请和群聊"""
+        self.users = []
+        self.groups = {}
+        for name, auto_pass in self.DEMO_USERS:
+            self.users.append(ZhixinUser(name, self._new_user_id(), auto_pass))
+        self.save_struct()
+
+    def _new_user_id(self) -> str:
+        """生成一个没被占用过的用户ID"""
+        used = {u.user_id for u in self.users}
+        while True:
+            uid = str(randint(100000, 999999))
+            if uid not in used:
+                return uid
+
+    def _new_group_id(self) -> str:
+        """生成一个没被占用过的群号"""
+        while True:
+            gid = str(randint(100000, 999999))
+            if gid not in self.groups:
+                return gid
+
+    def _find_user(self, user_id: str) -> Optional[ZhixinUser]:
+        """按用户ID找人"""
+        for user in self.users:
+            if user.user_id == user_id:
+                return user
+        return None
+
+    def _find_user_by_name(self, name: str) -> Optional[ZhixinUser]:
+        """按昵称找人"""
+        for user in self.users:
+            if user.name == name:
+                return user
+        return None
+
+    # ==================== 文字排版（宽度10，超过就换行） ====================
+    @staticmethod
+    def _display_width(text: str) -> int:
+        """算一段文字在终端里占几格，中文按2格算"""
+        return sum(2 if ord(char) > 0x2E7F else 1 for char in text)
+
+    @classmethod
+    def _split_text(cls, text: str, width: int = None) -> List[str]:
+        """按字数切分文本，一行 width 个字，超过就分割换行"""
+        width = cls.BUBBLE_WIDTH if width is None else width
+        lines: List[str] = []
+        for paragraph in text.split("\n"):
+            if not paragraph:
+                lines.append("")
+                continue
+            lines.extend(paragraph[i:i + width] for i in range(0, len(paragraph), width))
+        return lines or [""]
+
+    @classmethod
+    def _fill(cls, text: str, width: int) -> str:
+        """把文本按显示宽度补到指定格数"""
+        gap = width - cls._display_width(text)
+        return text + " " * gap if gap > 0 else text
+
+    def _bubble(self, sender: str, content: str, is_me: bool) -> List[str]:
+        """渲染一条消息：我的发言靠右，其他人的发言靠左"""
+        chunks = self._split_text(content)
+        inner = max(self.BUBBLE_WIDTH, max(map(self._display_width, chunks)))
+        box = inner + 2
+
+        top = "┌" + "─" * inner + "┐"
+        bottom = "└" + "─" * inner + "┘"
+        body = ["│" + self._fill(chunk, inner) + "│" for chunk in chunks]
+
+        head = sender if sender else ""
+        lines = [self._fill(head, box)] if head else []
+        lines.append(top)
+        lines.extend(body)
+        lines.append(bottom)
+
+        if is_me:
+            # 靠右排列（按显示宽度对齐，中文占两格）
+            return [" " * max(0, self.SCREEN_WIDTH - self._display_width(line)) + line for line in lines]
+        return lines
+
+    # ==================== 会话读写 ====================
+    def _append(self, session: str, sender: str, content: str) -> None:
+        """往某个会话里追加一条消息，格式保持 ‘发言人: 内容’ 一行一条"""
+        content = content.replace("\n", " ").strip()
+        self.chat_data[session] = self.chat_data.get(session, "") + f"{sender}: {content}\n"
+
+    def _messages(self, session: str) -> List[Tuple[str, str]]:
+        """把一个会话拆成 [(发言人, 内容), ...]"""
+        result: List[Tuple[str, str]] = []
+        for line in self.chat_data.get(session, "").split("\n"):
+            if not line.strip():
+                continue
+            if ": " in line:
+                sender, content = line.split(": ", 1)
+            elif ":" in line:
+                sender, content = line.split(":", 1)
+            else:
+                sender, content = "系统", line
+            result.append((sender.strip(), content.strip()))
+        return result
+
+    def _group_of(self, session: str) -> Optional[Dict[str, Any]]:
+        """会话名对应的群资料"""
+        for group in self.groups.values():
+            if group.get("session") == session:
+                return group
+        return None
+
+    def _session_tag(self, session: str) -> str:
+        if session == self.AI_NAME:
+            return "🤖"
+        if self._group_of(session):
+            return "👥"
+        return "💬"
+
+    def _session_subtitle(self, session: str) -> str:
+        group = self._group_of(session)
+        if group:
+            names = []
+            for uid in group["members"]:
+                user = self._find_user(uid)
+                names.append(user.name if user else uid)
+            return f"群号 {group['id']}｜{len(group['members'])} 人：{'、'.join(names)}"
+        if session == self.AI_NAME:
+            return "AI助手依靠 ChatCPT.respond 回答你"
+        friend = self._find_user_by_name(session)
+        return f"好友 ID：{friend.user_id}" if friend else "好友"
+
+    def _open_session(self, owner: ZhixinUser, session: str) -> None:
+        """把会话挂到某个人的会话列表上（去重）"""
+        if session not in owner.sessions:
+            owner.sessions.append(session)
+
+    # ==================== 关系链 ====================
+    def _become_friends(self, a: ZhixinUser, b: ZhixinUser) -> None:
+        """两人正式成为好友"""
+        if b not in a.friends:
+            a.friends.append(b)
+        if a not in b.friends:
+            b.friends.append(a)
+
+    def _accept(self, owner: ZhixinUser, applicant: ZhixinUser) -> None:
+        """owner 通过 applicant 的好友申请"""
+        if applicant in owner.will_be_friend:
+            owner.will_be_friend.remove(applicant)
+        if applicant.user_id in owner.waiting:
+            owner.waiting.remove(applicant.user_id)
+        if owner.user_id in applicant.waiting:
+            applicant.waiting.remove(owner.user_id)
+        self._become_friends(owner, applicant)
+        self._open_session(owner, applicant.name)
+        self._open_session(applicant, owner.name)
+
+    # ==================== 界面基础 ====================
+    def _header(self, title: str, subtitle: str = "") -> None:
+        print_color("═" * self.SCREEN_WIDTH, ColorKey.WELCOME)
+        print_color(f"  {title}", ColorKey.WELCOME)
+        if subtitle:
+            print_color(f"  {subtitle}", ColorKey.ASSIST)
+        print_color("═" * self.SCREEN_WIDTH, ColorKey.WELCOME)
+
+    def _tip(self, text: str, color: ColorKey = ColorKey.HINT) -> None:
+        print_color(text, color)
+        input(color_text("按回车继续...", ColorKey.BUFFER))
+
+    def _pause(self, text: str, color: ColorKey = ColorKey.RESULT, delay: float = 1.2) -> None:
+        print_color(text, color)
+        sleep(delay)
+
+    # ==================== 登录与账号 ====================
+    def _login(self) -> bool:
+        """选择/注册徵信账号"""
+        if self.current_user is not None:
+            self._pause(f"✅ 欢迎回来，{self.current_user.name}", ColorKey.RESULT2)
+            return True
+
+        while True:
+            clear_screen(CLEAR_SCREEN)
+            self._header("徵信 · 选择账号", "选一个已有账号进入，或注册一个新账号")
+
+            if not self.users:
+                print_color("还没有任何账号", ColorKey.ASSIST)
+            for index, user in enumerate(self.users, 1):
+                mark = "（演示账号）" if user.auto_pass else ""
+                print_color(f"  {index}. {user.name}  ID：{user.user_id} {mark}", ColorKey.INFO)
+
+            print_color(f"  {len(self.users) + 1}. ➕ 注册新账号", ColorKey.HINT2)
+            print_color("  0. 退出徵信", ColorKey.ASSIST)
+
+            choice = input(color_text("请选择：", ColorKey.INPUT)).strip()
+            if choice == "0":
+                return False
+            if choice == str(len(self.users) + 1):
+                self.current_user = self._register()
+                self.save_all()
+                return self.current_user is not None
+
+            if choice.isdigit() and 1 <= int(choice) <= len(self.users):
+                self.current_user = self.users[int(choice) - 1]
+                self.save_struct()
+                self._pause(f"✅ 已登录：{self.current_user.name}", ColorKey.RESULT2)
+                return True
+
+            print_color("❌ 无效选择！", ColorKey.ERROR2)
+            handle_input_error()
+            sleep(1)
+
+    def _register(self) -> Optional[ZhixinUser]:
+        """注册一个新账号"""
+        name = input(color_text("请输入昵称：", ColorKey.INPUT)).strip()
+        if not name:
+            print_color("❌ 昵称不能为空！", ColorKey.ERROR2)
+            sleep(1)
+            return None
+        if self._find_user_by_name(name):
+            print_color("⚠️ 这个昵称已经被占用了，换个试试", ColorKey.WARNING)
+            sleep(1)
+            return None
+
+        user = ZhixinUser(name, self._new_user_id())
+        self.users.append(user)
+        self.current_user = user
+        print_color(f"✅ 注册成功！你的用户ID是 {user.user_id}，把它告诉朋友就能加你", ColorKey.RESULT2, 1)
+        sleep(2)
+        return user
+
+    def _my_page(self) -> bool:
+        """我的页面，返回 True 表示需要退出徵信：ID、好友数、群数、切换账号"""
+        while True:
+            clear_screen(CLEAR_SCREEN)
+            me = self.current_user
+            self._header(f"👤 {me.name}", f"用户ID：{me.user_id}")
+
+            print_color(f"  好友数量：{len(me.friends)}", ColorKey.INFO)
+            print_color(f"  我的群聊：{len([s for s in me.sessions if self._group_of(s)])}", ColorKey.INFO)
+            print_color(f"  待我通过的好友申请：{len(me.will_be_friend)}", ColorKey.HINT)
+            print_color(f"  我发出的申请：{len(me.waiting)}", ColorKey.HINT)
+            if self.groups:
+                print_color("\n  我加入的群：", ColorKey.HINT2)
+                for group in self.groups.values():
+                    if me.user_id in group["members"]:
+                        print_color(f"    👥 {group['name']}　群号 {group['id']}", ColorKey.ASSIST)
+                if not any(me.user_id in g["members"] for g in self.groups.values()):
+                    print_color("    （还没有群）", ColorKey.ASSIST)
+
+            print_color("\n  1. 切换账号（可以切到演示账号去通过好友申请）", ColorKey.INFO)
+            print_color("  2. 注册新账号", ColorKey.INFO)
+            print_color("  0. 返回", ColorKey.INFO)
+
+            choice = input(color_text("请选择：", ColorKey.INPUT)).strip()
+            if choice == "1":
+                self.current_user = None
+                self.save_struct()
+                return not self._login()
+            if choice == "2":
+                if (new_user := self._register()) is not None:
+                    self.current_user = new_user
+                self.save_all()
+                continue
+            if choice in ("0", ""):
+                return False
+            print_color("❌ 无效选择！", ColorKey.ERROR2)
+            handle_input_error()
+
+    # ==================== 消息列表 ====================
+    def _session_menu(self) -> None:
+        """会话列表，点进去就是聊天界面"""
+        me = self.current_user
+        sessions = [s for s in me.sessions if self._messages(s)] or me.sessions
+
+        if not sessions:
+            self._tip("还没有会话，去 [3] 添加朋友 或 [5] 发起群聊 吧", ColorKey.ASSIST)
+            return
+
+        clear_screen(CLEAR_SCREEN)
+        self._header("💬 消息")
+        for index, session in enumerate(sessions, 1):
+            messages = self._messages(session)
+            last = f"{messages[-1][0]}: {messages[-1][1]}" if messages else "暂无消息"
+            if len(last) > self.BUBBLE_WIDTH * 3:
+                last = last[:self.BUBBLE_WIDTH * 3] + "…"
+            print_color(f"  {index}. {self._session_tag(session)} {session}", ColorKey.INFO)
+            print_color(f"     └ {last}", ColorKey.ASSIST)
+
+        print_color("  0. 返回", ColorKey.ASSIST)
+        choice = input(color_text("选择要打开的会话：", ColorKey.INPUT)).strip()
+        if choice.isdigit() and 1 <= int(choice) <= len(sessions):
+            self._chat(sessions[int(choice) - 1])
+        elif choice not in ("0", ""):
+            print_color("❌ 无效选择！", ColorKey.ERROR2)
+            handle_input_error()
+            sleep(1)
+
+    # ==================== 聊天界面 ====================
+    def _show_messages(self, session: str) -> None:
+        """渲染聊天记录：我的发言在右边，其他人都在左边"""
+        messages = self._messages(session)[-MAX_HISTORY_DISPLAY:]
+        if not messages:
+            print_color("　（还没有消息，说点什么吧）", ColorKey.ASSIST)
+            return
+
+        for sender, content in messages:
+            is_me = sender == "我"
+            color = ColorKey.RESULT if is_me else (ColorKey.THREE_EGG if sender == "系统" else ColorKey.INFO)
+            for line in self._bubble(sender, content, is_me):
+                print_color(line, color)
+
+    def _chat(self, session: str) -> None:
+        """单个会话的聊天循环"""
+        self._open_session(self.current_user, session)
+
+        while True:
+            clear_screen(CLEAR_SCREEN)
+            self._header(f"{self._session_tag(session)} {session}", self._session_subtitle(session))
+            print()
+            self._show_messages(session)
+            print_color("\n" + "─" * self.SCREEN_WIDTH, ColorKey.ASSIST)
+            print_color("直接回车返回；换行内容会自动按10个字切开", ColorKey.ASSIST)
+
+            try:
+                content = input(color_text("我 ▸ ", ColorKey.INPUT)).strip()
+            except (KeyboardInterrupt, EOFError):
+                print()
+                break
+
+            if not content or content == "/back":
+                break
+
+            self._append(session, "我", content)
+            self.save_all()
+
+            if session == self.AI_NAME:
+                reply = self._ask_ai(content)
+                self._append(session, self.AI_LABEL, reply)
+                self.save_all()
+
+    def _ask_ai(self, content: str) -> str:
+        """AI助手的全部能力都来自 ChatCPT.respond"""
+        try:
+            if self.ai is None:
+                self.ai = ChatCPT(system_manager=None)
+            reply = self.ai.respond(content)
+        except Exception as e:  # 保证聊天窗口不会因为AI崩掉
+            reply = f"AI 打了个结：{e.__class__.__name__}"
+        return reply or "（AI 暂时没有回答）"
+
+    def _open_ai(self) -> None:
+        """进入AI助手会话"""
+        if self.AI_NAME not in self.current_user.sessions:
+            self.current_user.sessions.append(self.AI_NAME)
+            self._append(self.AI_NAME, self.AI_LABEL, "我是AI助手，有什么可以帮到您？")
+            self.save_all()
+        self._chat(self.AI_NAME)
+
+    # ==================== 通讯录 ====================
+    def _contacts(self) -> None:
+        """好友列表"""
+        me = self.current_user
+        while True:
+            clear_screen(CLEAR_SCREEN)
+            self._header("👥 通讯录", f"共 {len(me.friends)} 位好友")
+
+            if not me.friends:
+                print_color("  还没有好友，去 [3] 添加朋友 吧", ColorKey.ASSIST)
+            for index, friend in enumerate(me.friends, 1):
+                print_color(f"  {index}. {friend.name}　ID：{friend.user_id}", ColorKey.INFO)
+
+            print_color("  0. 返回　　输入编号直接和这位好友聊天", ColorKey.ASSIST)
+            choice = input(color_text("请选择：", ColorKey.INPUT)).strip()
+
+            if choice in ("0", ""):
+                return
+            if choice.isdigit() and 1 <= int(choice) <= len(me.friends):
+                friend = me.friends[int(choice) - 1]
+                if not self._messages(friend.name):
+                    self._append(friend.name, "系统", f"你和 {friend.name} 已经是好友了，可以开始聊天啦")
+                self._chat(friend.name)
+                continue
+
+            print_color("❌ 无效选择！", ColorKey.ERROR2)
+            handle_input_error()
+            sleep(1)
+
+    # ==================== 添加好友 ====================
+    def _add_friend(self) -> None:
+        """输入用户ID直接加好友（发送好友申请，对方通过后才能聊天）"""
+        me = self.current_user
+        clear_screen(CLEAR_SCREEN)
+        self._header("➕ 添加朋友", "输入对方用户ID发送好友申请")
+
+        for user in self.users:
+            if user is not me:
+                print_color(f"  可用演示ID：{user.user_id}（{user.name}）", ColorKey.ASSIST)
+
+        target_id = input(color_text("请输入用户ID：", ColorKey.INPUT)).strip()
+        other = self._find_user(target_id)
+
+        if other is None:
+            self._tip("❌ 查无此人，检查一下ID有没有输错", ColorKey.ERROR2)
+            handle_input_error()
+            return
+        if other is me:
+            self._tip("⚠️ 不能添加自己哦", ColorKey.WARNING)
+            return
+        if other in me.friends:
+            self._tip(f"✅ {other.name} 已经是你的好友了，直接去聊天吧", ColorKey.RESULT2)
+            self._chat(other.name)
+            return
+        if other in me.will_be_friend:
+            self._tip(f"⏳ {other.name} 刚向你发起了申请，先去 [4] 新的朋友 里处理", ColorKey.WARNING)
+            return
+        if target_id in me.waiting:
+            self._tip(f"⏳ 你已经向 {other.name} 发过申请了，再耐心等一下", ColorKey.WARNING)
+            return
+
+        other.will_be_friend.append(me)
+        me.waiting.append(target_id)
+        print_color(f"📨 已向 {other.name} 发送好友申请", ColorKey.HINT)
+
+        if other.auto_pass:
+            self._accept(other, me)
+            print_color(f"🎉 {other.name} 通过了你的申请，现在可以聊天了！", ColorKey.RESULT2)
+            if not self._messages(other.name):
+                self._append(other.name, "系统", f"你和 {other.name} 成为了好友")
+            self.save_all()
+            sleep(1)
+            if ask_formwork(f"马上和 {other.name} 聊两句"):
+                self._chat(other.name)
+        else:
+            print_color("⏳ 等待对方通过（对方在「新的朋友」里确认）", ColorKey.ASSIST)
+
+        self.save_all()
+
+    def _new_friends(self) -> None:
+        """新的朋友：待我通过的 + 我发出去的"""
+        me = self.current_user
+        while True:
+            clear_screen(CLEAR_SCREEN)
+            self._header("🙋 新的朋友")
+
+            print_color("  ▸ 等待我通过的申请：", ColorKey.HINT2)
+            if not me.will_be_friend:
+                print_color("　　（没有）", ColorKey.ASSIST)
+            for index, applicant in enumerate(me.will_be_friend, 1):
+                print_color(f"  {index}. {applicant.name}　ID：{applicant.user_id}　【想加你为好友】", ColorKey.INFO)
+
+            print_color("\n  ▸ 我发出去、还没通过的：", ColorKey.HINT2)
+            if not me.waiting:
+                print_color("　　（没有）", ColorKey.ASSIST)
+            for waiting_id in me.waiting:
+                other = self._find_user(waiting_id)
+                print_color(f"  • {other.name if other else waiting_id}　ID：{waiting_id}　等待验证", ColorKey.ASSIST)
+
+            print_color("\n  输入编号 = 通过该申请，r+编号 = 拒绝，0 = 返回", ColorKey.ASSIST)
+            choice = input(color_text("请选择：", ColorKey.INPUT)).strip().lower()
+
+            if choice in ("0", ""):
+                self.save_all()
+                return
+            if choice.startswith("r"):
+                rest = choice[1:].strip()
+                if rest.isdigit() and 1 <= int(rest) <= len(me.will_be_friend):
+                    refused = me.will_be_friend.pop(int(rest) - 1)
+                    if me.user_id in refused.waiting:
+                        refused.waiting.remove(me.user_id)
+                    self._pause(f"已拒绝 {refused.name} 的申请", ColorKey.WARNING)
+                else:
+                    print_color("❌ 无效编号！", ColorKey.ERROR2)
+                self.save_all()
+                continue
+
+            if choice.isdigit() and 1 <= int(choice) <= len(me.will_be_friend):
+                applicant = me.will_be_friend[int(choice) - 1]
+                self._accept(me, applicant)
+                self._append(applicant.name, "系统", f"{me.name} 通过了你的朋友验证，现在可以开始聊天了")
+                self._open_session(applicant, me.name)
+                self._pause(f"🎉 你和 {applicant.name} 已经是好友了", ColorKey.RESULT2)
+                self.save_all()
+                if ask_formwork(f"和 {applicant.name} 聊两句"):
+                    self._chat(applicant.name)
+                continue
+
+            print_color("❌ 无效选择！", ColorKey.ERROR2)
+            handle_input_error()
+            self.save_all()
+            sleep(1)
+
+    # ==================== 群聊 ====================
+    def _create_group(self) -> None:
+        """拉人建群：选好友 -> 起群名 -> 自动分配群号"""
+        me = self.current_user
+        if not me.friends:
+            self._tip("❌ 你还没有好友，先把朋友加进来才能拉人群", ColorKey.ERROR2)
+            return
+
+        clear_screen(CLEAR_SCREEN)
+        self._header("🏷️ 发起群聊", "选择要拉进群的好友")
+
+        for index, friend in enumerate(me.friends, 1):
+            print_color(f"  {index}. {friend.name}　ID：{friend.user_id}", ColorKey.INFO)
+
+        raw = input(color_text("输入编号（空格隔开，all 表示全选）：", ColorKey.INPUT)).strip().lower()
+        if raw == "all":
+            members = list(me.friends)
+        else:
+            picked: List[ZhixinUser] = []
+            for part in raw.split():
+                if part.isdigit() and 1 <= int(part) <= len(me.friends):
+                    friend = me.friends[int(part) - 1]
+                    if friend not in picked:
+                        picked.append(friend)
+            members = picked
+
+        if not members:
+            self._tip("⚠️ 一个人都没选，那就不建了", ColorKey.WARNING)
+            return
+
+        name = input(color_text("给群起个名字：", ColorKey.INPUT)).strip()
+        if not name:
+            self._tip("❌ 群名不能为空！", ColorKey.ERROR2)
+            return
+        while self._find_user_by_name(name) or name in {g["name"] for g in self.groups.values()}:
+            print_color("⚠️ 这个名字和已有会话撞了，换一个", ColorKey.WARNING)
+            name = input(color_text("重新输入群名：", ColorKey.INPUT)).strip()
+
+        gid = self._new_group_id()
+        self.groups[gid] = {
+            "id": gid,
+            "name": name,
+            "owner": me.user_id,
+            "members": [me.user_id] + [m.user_id for m in members],
+            "session": name,
+        }
+
+        self._open_session(me, name)
+        for friend in members:
+            self._open_session(friend, name)
+
+        invited = "、".join(m.name for m in members)
+        self._append(name, "系统", f"{me.name} 创建了群聊「{name}」，群号 {gid}，拉入了 {invited}")
+        self.save_all()
+
+        print_color(f"\n🎉 群聊创建成功！群号是 {gid}，把群号发给朋友，他们输入群号就能进来", ColorKey.RESULT2, 1)
+        sleep(2)
+        if ask_formwork(f"进入「{name}」看看"):
+            self._chat(name)
+
+    def _join_group(self) -> None:
+        """输入群号进群"""
+        me = self.current_user
+        clear_screen(CLEAR_SCREEN)
+        self._header("🔎 进群", "输入群号加入群聊")
+
+        if self.groups:
+            for group in self.groups.values():
+                inside = "（你已在群里）" if me.user_id in group["members"] else ""
+                print_color(f"  已知群：{group['name']}　群号 {group['id']} {inside}", ColorKey.ASSIST)
+
+        gid = input(color_text("请输入群号：", ColorKey.INPUT)).strip()
+        group = self.groups.get(gid)
+
+        if group is None:
+            self._tip("❌ 群号不存在，检查一下有没有输错", ColorKey.ERROR2)
+            handle_input_error()
+            return
+        if me.user_id in group["members"]:
+            self._tip(f"✅ 你已经在「{group['name']}」里了", ColorKey.RESULT2)
+            self._chat(group["session"])
+            return
+
+        group["members"].append(me.user_id)
+        self._open_session(me, group["session"])
+        self._append(group["session"], "系统", f"{me.name} 通过群号 {gid} 加入了群聊")
+        self.save_all()
+
+        self._pause(f"🎉 已加入「{group['name']}」", ColorKey.RESULT2)
+        if ask_formwork("去看看群里聊了什么"):
+            self._chat(group["session"])
+
+    # ==================== 主菜单 ====================
+    def _main_menu(self) -> bool:
+        """徵信主界面，返回 False 表示退出"""
+        me = self.current_user
+        clear_screen(CLEAR_SCREEN)
+        self._header("徵信", f"{me.name}　用户ID：{me.user_id}")
+
+        previews = [s for s in me.sessions if self._messages(s)]
+        if previews:
+            print_color("  最近会话：", ColorKey.HINT2)
+            for session in previews[-3:]:
+                messages = self._messages(session)
+                last = messages[-1][1] if messages else ""
+                if len(last) > self.BUBBLE_WIDTH * 2:
+                    last = last[:self.BUBBLE_WIDTH * 2] + "…"
+                print_color(f"   {self._session_tag(session)} {session}：{last}", ColorKey.ASSIST)
+        if me.will_be_friend:
+            print_color(f"  🙋 有 {len(me.will_be_friend)} 条新的好友申请等你处理", ColorKey.WARNING)
+
+        print_color("\n  [1] 💬 消息　　[2] 👥 通讯录　　[3] ➕ 添加朋友", ColorKey.INFO)
+        print_color("  [4] 🙋 新的朋友　[5] 🏷️ 发起群聊　[6] 🔎 输入群号进群", ColorKey.INFO)
+        print_color("  [7] 🤖 AI助手　[8] 👤 我的　　　[0] 🚪 退出徵信", ColorKey.INFO)
+
+        choice = input(color_text("请选择：", ColorKey.INPUT)).strip()
+        actions = {
+            "1": self._session_menu,
+            "2": self._contacts,
+            "3": self._add_friend,
+            "4": self._new_friends,
+            "5": self._create_group,
+            "6": self._join_group,
+            "7": self._open_ai,
+        }
+
+        if choice == "0":
+            self.save_all()
+            return False
+        if choice == "8":
+            leave = self._my_page()
+            self.save_all()
+            return not leave
+        if choice in actions:
+            actions[choice]()
+            self.save_all()
+            return True
+
+        print_color("❌ 无效选项！", ColorKey.ERROR2)
+        handle_input_error()
+        sleep(1)
+        return True
+
+    def run(self):
+        """徵信入口"""
+        try:
+            self.chat_data = self.load_data()
+            self.load_struct()
+
+            clear_screen(CLEAR_SCREEN)
+            print_color("正在登录徵信...", ColorKey.HINT)
+            sleep(1)
+
+            if not self._login():
+                return
+
+            while True:
+                if not self._main_menu():
+                    break
+        except KeyboardInterrupt:
+            print()
+            self.save_all()
+            print_color("检测到中断，徵信数据已保存", ColorKey.WARNING)
+        except EOFError:
+            self.save_all()
+            print_color("输入结束，徵信数据已保存", ColorKey.WARNING)
+
+        print_color(f"👋 {self.current_user.name if self.current_user else ''} 已退出徵信", ColorKey.HINT)
+        sleep(1)
+
 # =====================
 # 数字读心术游戏模块
 # =====================
@@ -18615,16 +19399,17 @@ def user_menu(system: SystemManager):
         print("====================")
         print("1. 玩游戏")
         print("2. 查看历史记录")
-        print("3. 数字读心术")
-        print("4. 故事生成器")
-        print("5. 脑筋急转弯游戏")
-        print("6. 执行引擎")
-        print("7. 简易AI")
-        print("8. 看广告赚金币")
-        print("9. 金币银行")
-        print("10. 系统设置")
-        print("11. 退出登录")
-        print("12. 保持登录状态并退出")
+        print("3. 徵信（盗版微信）")
+        print("4. 数字读心术")
+        print("5. 故事生成器")
+        print("6. 脑筋急转弯游戏")
+        print("7. 执行引擎")
+        print("8. 简易AI")
+        print("9. 看广告赚金币")
+        print("10. 金币银行")
+        print("11. 系统设置")
+        print("12. 退出登录")
+        print("13. 保持登录状态并退出")
 
         choice = input("请选择: ")
 
@@ -18633,42 +19418,45 @@ def user_menu(system: SystemManager):
         elif choice == '2':
             view_history(system)
         elif choice == '3':
+            zhixin = Zhixin()
+            zhixin.run()
+        elif choice == '4':
             if COINS >= 300 or MAKER_MODE:
                 game = NumberMindGame(system)
                 game.run()
             else:
                 print("需要300金币才能玩，赶紧去查看任务赚金币吧！")
                 input("按回车继续...")
-        elif choice == '4':
+        elif choice == '5':
             story_system = StorySystem()  # 保持原始调用方式
             story_system.set_system_manager(system)  # 设置系统管理器
             story_system.main_menu()
-        elif choice == '5':
+        elif choice == '6':
             clear_screen(CLEAR_SCREEN)
             game = BrainTeaserGame()
             game.start()
-        elif choice == '6':
+        elif choice == '7':
             clear_screen(CLEAR_SCREEN)
             player = ExecuterPlayer()
             player.run()
-        elif choice == '7':
+        elif choice == '8':
             clear_screen(CLEAR_SCREEN)
             ai = ChatCPT(system_manager=system)
             ai.chat_loop()
-        elif choice == '8':
+        elif choice == '9':
             clear_screen(CLEAR_SCREEN)
             _watch_ad_for_get_coins()
-        elif choice == '9':
+        elif choice == '10':
             bank = CoinBank()
             bank.main()
-        elif choice == '10':
-            settings_menu(system)
         elif choice == '11':
+            settings_menu(system)
+        elif choice == '12':
             system.logout()
             print("已退出登录.")
             sleep(1)
             break
-        elif choice == '12':
+        elif choice == '13':
             print(f"已退出，当前用户：{getattr(system.current_user, "username", "未知用户")}")
             break
         else:
@@ -27184,7 +27972,7 @@ __doc__ += \
 “记念来时路,奋进新征程”
 有一次，我想重构，结果，光是命名，就花了我1个小时。
 更别说写代码了，看似是复制粘贴，实则要分类，还要保持每个职责单一，我快气死了。
-模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎
+模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎模块化是狗屎
 
 特别鸣谢：
 开发者：王xq
