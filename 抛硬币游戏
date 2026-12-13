@@ -1,0 +1,1859 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>抛硬币 · 连续10次正面</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #1a1e2c;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: Arial, "Microsoft YaHei", sans-serif;
+            overflow: hidden;
+        }
+        .container {
+            position: relative;
+            width: 720px;
+            height: 650px;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .title-area {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 10px;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .title-text {
+            font-size: 20px;
+            font-weight: bold;
+            color: #FFD700;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.3);
+            letter-spacing: 2px;
+            margin-bottom: 8px;
+        }
+        .prob-box {
+            display: inline-block;
+            background: rgba(255, 215, 0, 0.08);
+            border: 1.5px solid rgba(255, 215, 0, 0.25);
+            border-radius: 12px;
+            padding: 6px 20px;
+            font-size: 15px;
+            color: #FFD700;
+            letter-spacing: 1px;
+            backdrop-filter: blur(4px);
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.05);
+        }
+        .prob-box span {
+            color: #fff;
+            font-weight: bold;
+        }
+
+        .status-panel {
+            position: absolute;
+            top: 85px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            padding: 10px 14px;
+            min-width: 170px;
+            pointer-events: none;
+            z-index: 15;
+            font-family: "SF Mono", "Fira Code", monospace;
+            max-height: 440px;
+            overflow-y: auto;
+        }
+        .status-panel::-webkit-scrollbar {
+            width: 3px;
+        }
+        .status-panel::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+        }
+        .status-panel::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 4px;
+        }
+
+        .status-panel .stat-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 3px 0;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.7);
+            letter-spacing: 0.5px;
+        }
+        .status-panel .stat-item .label {
+            color: rgba(255, 255, 255, 0.4);
+        }
+        .status-panel .stat-item .value {
+            color: #fff;
+            font-weight: 600;
+        }
+        .status-panel .stat-item .value.gold {
+            color: #FFD700;
+        }
+        .status-panel .stat-item .value.green {
+            color: #4ade80;
+        }
+        .status-panel .stat-item .value.red {
+            color: #f87171;
+        }
+        .status-panel .stat-item .value.cyan {
+            color: #67e8f9;
+        }
+        .status-panel .divider {
+            border: none;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+            margin: 4px 0;
+        }
+
+        .stats-section {
+            margin-top: 6px;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+            padding-top: 6px;
+        }
+        .stats-section .stats-title {
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.25);
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+            text-align: center;
+        }
+        .stats-section .stat-record {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 2px 6px;
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.5);
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.03);
+            margin-bottom: 2px;
+            font-family: "SF Mono", monospace;
+            transition: all 0.3s ease;
+        }
+        .stats-section .stat-record .record-prob {
+            color: #FFD700;
+            font-weight: 600;
+            min-width: 70px;
+        }
+        .stats-section .stat-record .record-count {
+            color: rgba(255, 255, 255, 0.35);
+            font-size: 9px;
+        }
+        .stats-section .stat-record .record-detail {
+            color: rgba(255, 255, 255, 0.25);
+            font-size: 9px;
+        }
+        .stats-section .stat-record.current-record {
+            background: rgba(255, 215, 0, 0.12);
+            border: 1px solid rgba(255, 215, 0, 0.2);
+            padding: 3px 6px;
+        }
+        .stats-section .stat-record.current-record .record-prob {
+            color: #FFD700;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.2);
+        }
+        .stats-section .stat-empty {
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.15);
+            text-align: center;
+            padding: 4px 0;
+        }
+
+        .upgrade-panel {
+            position: absolute;
+            right: 10px;
+            top: 85px;
+            width: 180px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            z-index: 15;
+            pointer-events: auto;
+        }
+        .upgrade-item {
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(8px);
+            border: 1.5px solid rgba(255, 215, 0, 0.12);
+            border-radius: 12px;
+            padding: 8px 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            pointer-events: auto;
+            position: relative;
+        }
+        .upgrade-item:hover {
+            border-color: rgba(255, 215, 0, 0.3);
+            background: rgba(0, 0, 0, 0.6);
+            transform: scale(1.02);
+        }
+        .upgrade-item:active {
+            transform: scale(0.97);
+        }
+        .upgrade-item.disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+        .upgrade-item .upgrade-name {
+            font-size: 11px;
+            color: #FFD700;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+        .upgrade-item .upgrade-desc {
+            font-size: 9px;
+            color: rgba(255, 255, 255, 0.4);
+            margin-top: 1px;
+        }
+        .upgrade-item .upgrade-level {
+            position: absolute;
+            bottom: 4px;
+            right: 10px;
+            font-size: 9px;
+            color: rgba(255, 255, 255, 0.2);
+            font-family: "SF Mono", monospace;
+        }
+        .upgrade-item .upgrade-cost {
+            font-size: 10px;
+            color: rgba(255, 215, 0, 0.6);
+            margin-top: 2px;
+            font-family: "SF Mono", monospace;
+        }
+        .upgrade-item .upgrade-cost .cost-value {
+            color: #FFD700;
+            font-weight: 600;
+        }
+        .upgrade-item .upgrade-progress {
+            margin-top: 4px;
+            height: 3px;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .upgrade-item .upgrade-progress .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #FFD700, #FF6B00);
+            border-radius: 4px;
+            transition: width 0.4s ease;
+        }
+        .upgrade-item .upgrade-max {
+            font-size: 9px;
+            color: rgba(255, 215, 0, 0.3);
+            margin-top: 2px;
+            text-align: right;
+        }
+        .upgrade-item .upgrade-status {
+            font-size: 9px;
+            color: rgba(255, 255, 255, 0.3);
+            margin-top: 2px;
+        }
+
+        .trajectory {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 400px;
+            height: 300px;
+            margin-left: -200px;
+            margin-top: -150px;
+            pointer-events: none;
+            opacity: 0.15;
+        }
+        .trajectory svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        .coin-mover {
+            position: absolute;
+            left: 50%;
+            top: 45%;
+            width: 120px;
+            height: 120px;
+            margin-left: -60px;
+            margin-top: -60px;
+            transform: translateY(0px);
+            transition: none;
+            pointer-events: none;
+            z-index: 5;
+        }
+        .coin-rotator {
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+            transform: rotateX(0deg);
+            transition: none;
+        }
+
+        .coin-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 28px;
+            font-weight: bold;
+            color: #2c3e50;
+            letter-spacing: 2px;
+        }
+
+        .coin-front {
+            background: radial-gradient(circle at 40% 35%, #FFE066, #FFC300 70%, #D9A000);
+            box-shadow: inset 0 0 0 1.5px #B8860B,
+                inset 0 0 0 4px #C99A2B,
+                inset 0 0 0 7px #D9A84C;
+            transform: rotateX(0deg);
+        }
+
+        .coin-back {
+            background: radial-gradient(circle at 40% 35%, #FFE066, #FFC300 70%, #D9A000);
+            box-shadow: inset 0 0 0 1.5px #B8860B,
+                inset 0 0 0 4px #C99A2B,
+                inset 0 0 0 7px #D9A84C;
+            transform: rotateX(180deg);
+        }
+
+        .coin-front span,
+        .coin-back span {
+            text-shadow: 0 0 6px rgba(255, 255, 255, 0.6);
+            transition: none;
+        }
+
+        .shadow {
+            position: absolute;
+            left: 50%;
+            bottom: 60px;
+            width: 80px;
+            height: 12px;
+            margin-left: -40px;
+            background: rgba(0, 0, 0, 0.25);
+            border-radius: 50%;
+            filter: blur(4px);
+            transition: all 0.1s;
+            pointer-events: none;
+        }
+        .shadow.hidden {
+            opacity: 0;
+        }
+
+        .score-panel {
+            position: absolute;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 30px;
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 215, 0, 0.1);
+            border-radius: 12px;
+            padding: 10px 24px;
+            pointer-events: none;
+            z-index: 10;
+            font-family: "SF Mono", "Fira Code", monospace;
+        }
+        .score-item {
+            text-align: center;
+        }
+        .score-item .score-label {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.35);
+            letter-spacing: 1px;
+        }
+        .score-item .score-value {
+            font-size: 22px;
+            font-weight: bold;
+            color: #FFD700;
+            text-shadow: 0 0 30px rgba(255, 215, 0, 0.15);
+        }
+
+        .combo-area {
+            position: absolute;
+            bottom: 150px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .combo-box {
+            display: inline-block;
+            background: rgba(255, 215, 0, 0.06);
+            border: 1.5px solid rgba(255, 215, 0, 0.15);
+            border-radius: 12px;
+            padding: 6px 20px;
+            font-size: 16px;
+            color: #FFD700;
+            letter-spacing: 1px;
+            backdrop-filter: blur(4px);
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.03);
+            transition: all 0.3s ease;
+        }
+        .combo-box .combo-number {
+            font-weight: bold;
+            font-size: 20px;
+            color: #fff;
+            transition: all 0.3s ease;
+        }
+        .combo-bar-wrap {
+            width: 180px;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            margin-top: 4px;
+            overflow: hidden;
+        }
+        .combo-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #FFD700, #FF6B00);
+            border-radius: 4px;
+            transition: width 0.4s ease;
+        }
+        .combo-box .combo-label {
+            font-size: 13px;
+            color: rgba(255, 215, 0, 0.6);
+        }
+        .combo-box.win {
+            border-color: #FFD700;
+            box-shadow: 0 0 40px rgba(255, 215, 0, 0.3);
+            animation: glowPulse 0.8s ease-in-out infinite alternate;
+        }
+        @keyframes glowPulse {
+            0% { box-shadow: 0 0 20px rgba(255, 215, 0, 0.2); }
+            100% { box-shadow: 0 0 60px rgba(255, 215, 0, 0.6); }
+        }
+        .combo-box.win .combo-number {
+            color: #FFD700;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+        }
+
+        .log-area {
+            position: absolute;
+            left: 10px;
+            bottom: 80px;
+            width: 200px;
+            height: 200px;
+            overflow-y: auto;
+            pointer-events: auto;
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding-right: 4px;
+            scroll-behavior: smooth;
+        }
+        .log-area::-webkit-scrollbar {
+            width: 4px;
+        }
+        .log-area::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+        }
+        .log-area::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+        }
+        .log-area::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.35);
+        }
+
+        .log-entry {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #fff;
+            animation: slideIn 0.25s ease;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            transition: opacity 0.3s ease;
+            font-family: "SF Mono", "Fira Code", monospace;
+            flex-shrink: 0;
+            min-height: 30px;
+        }
+        .log-entry.removing {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .log-entry.heads {
+            background: rgba(46, 204, 113, 0.2);
+            border-color: rgba(46, 204, 113, 0.15);
+        }
+        .log-entry.tails {
+            background: rgba(231, 76, 60, 0.2);
+            border-color: rgba(231, 76, 60, 0.15);
+        }
+        .log-entry.clutch {
+            background: rgba(168, 85, 247, 0.25);
+            border-color: rgba(168, 85, 247, 0.3);
+            color: #c084fc;
+            font-weight: bold;
+            font-size: 14px;
+            justify-content: center;
+        }
+        .log-entry.clutch .log-text {
+            color: #c084fc;
+            text-align: center;
+            margin-right: 0;
+            font-size: 14px;
+        }
+        .log-entry.clutch .log-delete {
+            color: rgba(168, 85, 247, 0.4);
+        }
+        .log-entry.clutch .log-delete:hover {
+            color: #c084fc;
+            background: rgba(168, 85, 247, 0.2);
+        }
+        .log-entry.auto {
+            background: rgba(96, 165, 250, 0.15);
+            border-color: rgba(96, 165, 250, 0.15);
+            color: #93c5fd;
+            font-size: 11px;
+        }
+        .log-entry.auto .log-text {
+            color: #93c5fd;
+        }
+
+        .log-entry .log-text {
+            flex: 1;
+            margin-right: 8px;
+            word-break: break-all;
+            font-size: 10px;
+        }
+        .log-entry .log-delete {
+            width: 18px;
+            height: 18px;
+            border: none;
+            background: rgba(255, 255, 255, 0.08);
+            color: rgba(255, 255, 255, 0.4);
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 11px;
+            line-height: 18px;
+            text-align: center;
+            transition: all 0.2s ease;
+            flex-shrink: 0;
+            pointer-events: auto;
+        }
+        .log-entry .log-delete:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #fff;
+        }
+
+        @keyframes slideIn {
+            0% { opacity: 0; transform: translateX(-15px); }
+            100% { opacity: 1; transform: translateX(0); }
+        }
+
+        .log-counter {
+            position: absolute;
+            left: 10px;
+            bottom: 285px;
+            color: rgba(255, 255, 255, 0.15);
+            font-size: 10px;
+            font-family: monospace;
+            pointer-events: none;
+            z-index: 15;
+        }
+
+        .info {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.15);
+            font-size: 12px;
+            font-family: Arial, sans-serif;
+            pointer-events: none;
+        }
+
+        /* ===== 通关弹窗 ===== */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(12px);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            animation: fadeIn 0.5s ease;
+        }
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        @keyframes fadeIn {
+            0% { opacity: 0; transform: scale(0.95); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        .modal-content {
+            background: linear-gradient(145deg, #1a1e2c, #2a2f45);
+            border: 2px solid rgba(255, 215, 0, 0.3);
+            border-radius: 20px;
+            padding: 30px 40px;
+            max-width: 520px;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 0 80px rgba(255, 215, 0, 0.1);
+            position: relative;
+            animation: slideUp 0.5s ease;
+        }
+        @keyframes slideUp {
+            0% { opacity: 0; transform: translateY(30px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+
+        .modal-content::-webkit-scrollbar {
+            width: 4px;
+        }
+        .modal-content::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+        }
+        .modal-content::-webkit-scrollbar-thumb {
+            background: rgba(255, 215, 0, 0.2);
+            border-radius: 4px;
+        }
+
+        .modal-title {
+            text-align: center;
+            font-size: 28px;
+            font-weight: bold;
+            color: #FFD700;
+            text-shadow: 0 0 40px rgba(255, 215, 0, 0.2);
+            margin-bottom: 6px;
+            letter-spacing: 2px;
+        }
+        .modal-subtitle {
+            text-align: center;
+            font-size: 16px;
+            color: rgba(255, 255, 255, 0.6);
+            margin-bottom: 20px;
+            letter-spacing: 1px;
+        }
+
+        .modal-divider {
+            border: none;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+            margin: 10px 0;
+        }
+
+        .modal-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4px 20px;
+            font-family: "SF Mono", "Fira Code", monospace;
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.7);
+        }
+        .modal-stats .stat-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 3px 0;
+        }
+        .modal-stats .stat-row .stat-label {
+            color: rgba(255, 255, 255, 0.35);
+        }
+        .modal-stats .stat-row .stat-value {
+            color: #fff;
+            font-weight: 600;
+        }
+        .modal-stats .stat-row .stat-value.gold {
+            color: #FFD700;
+        }
+        .modal-stats .stat-row .stat-value.green {
+            color: #4ade80;
+        }
+        .modal-stats .stat-row .stat-value.red {
+            color: #f87171;
+        }
+        .modal-stats .stat-row .stat-value.cyan {
+            color: #67e8f9;
+        }
+        .modal-stats .stat-row .stat-value.purple {
+            color: #c084fc;
+        }
+
+        .modal-stats .stat-row.full {
+            grid-column: 1 / -1;
+        }
+
+        .modal-section-title {
+            font-size: 12px;
+            color: rgba(255, 215, 0, 0.4);
+            letter-spacing: 1px;
+            margin: 8px 0 4px 0;
+            grid-column: 1 / -1;
+            text-align: center;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            padding-top: 8px;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .modal-actions button {
+            padding: 10px 30px;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: inherit;
+            letter-spacing: 1px;
+        }
+        .modal-actions .btn-restart {
+            background: rgba(255, 215, 0, 0.15);
+            color: #FFD700;
+            border: 1.5px solid rgba(255, 215, 0, 0.2);
+        }
+        .modal-actions .btn-restart:hover {
+            background: rgba(255, 215, 0, 0.25);
+            transform: scale(1.05);
+        }
+        .modal-actions .btn-continue {
+            background: rgba(74, 222, 128, 0.15);
+            color: #4ade80;
+            border: 1.5px solid rgba(74, 222, 128, 0.2);
+        }
+        .modal-actions .btn-continue:hover {
+            background: rgba(74, 222, 128, 0.25);
+            transform: scale(1.05);
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 12px;
+            right: 16px;
+            background: none;
+            border: none;
+            color: rgba(255, 255, 255, 0.2);
+            font-size: 24px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .modal-close:hover {
+            color: rgba(255, 255, 255, 0.5);
+            transform: rotate(90deg);
+        }
+    </style>
+</head>
+<body>
+    <div class="container" id="container">
+
+        <div class="title-area">
+            <div class="title-text">🎯 连续10次正面就过关</div>
+            <div class="prob-box">
+                正面概率：<span id="probDisplay">20%</span>
+            </div>
+        </div>
+
+        <div class="status-panel" id="statusPanel">
+            <div class="stat-item">
+                <span class="label">总次数</span>
+                <span class="value" id="statTimes">0</span>
+            </div>
+            <hr class="divider">
+            <div class="stat-item">
+                <span class="label">总正面</span>
+                <span class="value green" id="statFront">0</span>
+            </div>
+            <hr class="divider">
+            <div class="stat-item">
+                <span class="label">总背面</span>
+                <span class="value red" id="statBack">0</span>
+            </div>
+            <hr class="divider">
+            <div class="stat-item">
+                <span class="label">总实际概率</span>
+                <span class="value gold" id="statProb">0%</span>
+            </div>
+            <hr class="divider">
+            <div class="stat-item">
+                <span class="label">当前次数</span>
+                <span class="value cyan" id="statCurrentTimes">0</span>
+            </div>
+            <hr class="divider">
+            <div class="stat-item">
+                <span class="label">当前正面</span>
+                <span class="value green" id="statCurrentFront">0</span>
+            </div>
+            <hr class="divider">
+            <div class="stat-item">
+                <span class="label">当前背面</span>
+                <span class="value red" id="statCurrentBack">0</span>
+            </div>
+
+            <div class="stats-section" id="statsSection">
+                <div class="stats-title">📊 各概率区间统计</div>
+                <div id="statsRecords">
+                    <div class="stat-empty">暂无记录</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="upgrade-panel" id="upgradePanel">
+            <div class="upgrade-item" id="upgradeProb">
+                <div class="upgrade-name">🎯 提升正面概率</div>
+                <div class="upgrade-desc">每次 +5%</div>
+                <div class="upgrade-cost">花费：<span class="cost-value" id="probCost">2</span> 积分</div>
+                <div class="upgrade-progress">
+                    <div class="progress-bar" id="probProgress" style="width: 0%"></div>
+                </div>
+                <div class="upgrade-level" id="probLevel">LV. 0</div>
+                <div class="upgrade-max" id="probMax" style="display:none;">已满级</div>
+            </div>
+
+            <div class="upgrade-item" id="upgradeSpeed">
+                <div class="upgrade-name">⚡ 缩短翻转时间</div>
+                <div class="upgrade-desc">每次 -0.05s</div>
+                <div class="upgrade-cost">花费：<span class="cost-value" id="speedCost">2</span> 积分</div>
+                <div class="upgrade-progress">
+                    <div class="progress-bar" id="speedProgress" style="width: 0%"></div>
+                </div>
+                <div class="upgrade-level" id="speedLevel">LV. 0</div>
+                <div class="upgrade-max" id="speedMax" style="display:none;">已满级</div>
+            </div>
+
+            <div class="upgrade-item" id="upgradeMultiplier">
+                <div class="upgrade-name">✖️ 正面倍率</div>
+                <div class="upgrade-desc">每次 +0.5</div>
+                <div class="upgrade-cost">花费：<span class="cost-value" id="multiplierCost">2</span> 积分</div>
+                <div class="upgrade-progress">
+                    <div class="progress-bar" id="multiplierProgress" style="width: 0%"></div>
+                </div>
+                <div class="upgrade-level" id="multiplierLevel">LV. 0</div>
+                <div class="upgrade-max" id="multiplierMax" style="display:none;">已满级</div>
+            </div>
+
+            <div class="upgrade-item" id="upgradeAuto">
+                <div class="upgrade-name">🤖 自动点击速度</div>
+                <div class="upgrade-desc" id="autoDesc">未开启</div>
+                <div class="upgrade-cost">花费：<span class="cost-value" id="autoCost">10</span> 积分</div>
+                <div class="upgrade-progress">
+                    <div class="progress-bar" id="autoProgress" style="width: 0%"></div>
+                </div>
+                <div class="upgrade-level" id="autoLevel">LV. 0</div>
+                <div class="upgrade-max" id="autoMax" style="display:none;">已满级</div>
+                <div class="upgrade-status" id="autoStatus">⚪ 未开启</div>
+            </div>
+        </div>
+
+        <div class="trajectory">
+            <svg viewBox="0 0 400 300">
+                <path d="M 50 250 Q 200 20 350 250" stroke="rgba(255,200,100,0.3)" stroke-width="1.5" fill="none" stroke-dasharray="4 4"/>
+                <circle cx="50" cy="250" r="3" fill="rgba(255,200,100,0.2)"/>
+                <circle cx="350" cy="250" r="3" fill="rgba(255,200,100,0.2)"/>
+            </svg>
+        </div>
+
+        <div class="shadow hidden" id="shadow"></div>
+
+        <div class="coin-mover" id="coinMover">
+            <div class="coin-rotator" id="coinRotator">
+                <div class="coin-face coin-front">
+                    <span id="frontText">正</span>
+                </div>
+                <div class="coin-face coin-back">
+                    <span id="backText">反</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="combo-area">
+            <div class="combo-box" id="comboBox">
+                <div>
+                    <span class="combo-label">连续正面：</span>
+                    <span class="combo-number" id="comboDisplay">0</span>
+                    <span class="combo-label"> / 10</span>
+                </div>
+                <div class="combo-bar-wrap">
+                    <div class="combo-bar" id="comboBar"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="score-panel">
+            <div class="score-item">
+                <div class="score-label">🏆 总积分</div>
+                <div class="score-value" id="totalScore">0</div>
+            </div>
+            <div class="score-item">
+                <div class="score-label">⚡ 本次积分</div>
+                <div class="score-value" id="currentScore">0</div>
+            </div>
+        </div>
+
+        <div class="log-counter" id="logCounter">0 条</div>
+        <div class="log-area" id="logArea"></div>
+
+        <div class="info">点击抛硬币 · 积分 = 倍率 × 2^(连击-1)</div>
+    </div>
+
+    <!-- ===== 通关弹窗 ===== -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal-content" id="modalContent">
+            <button class="modal-close" id="modalClose">✕</button>
+            <div class="modal-title">🎉 恭喜通关!</div>
+            <div class="modal-subtitle">你成功连续抛出10次正面!</div>
+            <hr class="modal-divider">
+            <div class="modal-stats" id="modalStats">
+                <!-- 由JS动态填充 -->
+            </div>
+            <div class="modal-actions">
+                <button class="btn-restart" id="btnRestart">🔄 重新开始</button>
+                <button class="btn-continue" id="btnContinue">▶ 继续游戏</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            const WIN_TARGET = 10;
+            const MAX_PROB = 1.0;
+            const PROB_STEP = 0.05;
+
+            const MIN_FLIP_TIME = 0.5;
+            const MAX_FLIP_TIME = 1.5;
+            const SPEED_STEP = 0.05;
+
+            const INITIAL_MULTIPLIER = 2;
+            const MAX_MULTIPLIER = 10;
+            const MULTIPLIER_STEP = 0.5;
+
+            const CLUTCH_PENALTY = 0.4;
+
+            const AUTO_INITIAL_INTERVAL = 10;
+            const AUTO_MIN_INTERVAL = 0;
+            const AUTO_STEP = 0.5;
+            const AUTO_INITIAL_COST = 10;
+            const AUTO_COST_MULTIPLIER = 3;
+
+            const container = document.getElementById('container');
+            const mover = document.getElementById('coinMover');
+            const rotator = document.getElementById('coinRotator');
+            const frontText = document.getElementById('frontText');
+            const backText = document.getElementById('backText');
+            const shadow = document.getElementById('shadow');
+            const probDisplay = document.getElementById('probDisplay');
+            const comboDisplay = document.getElementById('comboDisplay');
+            const comboBar = document.getElementById('comboBar');
+            const comboBox = document.getElementById('comboBox');
+            const logArea = document.getElementById('logArea');
+            const logCounter = document.getElementById('logCounter');
+
+            const statTimes = document.getElementById('statTimes');
+            const statFront = document.getElementById('statFront');
+            const statBack = document.getElementById('statBack');
+            const statProb = document.getElementById('statProb');
+            const statCurrentTimes = document.getElementById('statCurrentTimes');
+            const statCurrentFront = document.getElementById('statCurrentFront');
+            const statCurrentBack = document.getElementById('statCurrentBack');
+            const statsRecords = document.getElementById('statsRecords');
+
+            const totalScoreEl = document.getElementById('totalScore');
+            const currentScoreEl = document.getElementById('currentScore');
+
+            const probCostEl = document.getElementById('probCost');
+            const probLevelEl = document.getElementById('probLevel');
+            const probProgress = document.getElementById('probProgress');
+            const probMaxEl = document.getElementById('probMax');
+            const upgradeProbEl = document.getElementById('upgradeProb');
+
+            const speedCostEl = document.getElementById('speedCost');
+            const speedLevelEl = document.getElementById('speedLevel');
+            const speedProgress = document.getElementById('speedProgress');
+            const speedMaxEl = document.getElementById('speedMax');
+            const upgradeSpeedEl = document.getElementById('upgradeSpeed');
+
+            const multiplierCostEl = document.getElementById('multiplierCost');
+            const multiplierLevelEl = document.getElementById('multiplierLevel');
+            const multiplierProgress = document.getElementById('multiplierProgress');
+            const multiplierMaxEl = document.getElementById('multiplierMax');
+            const upgradeMultiplierEl = document.getElementById('upgradeMultiplier');
+
+            const autoCostEl = document.getElementById('autoCost');
+            const autoLevelEl = document.getElementById('autoLevel');
+            const autoProgress = document.getElementById('autoProgress');
+            const autoMaxEl = document.getElementById('autoMax');
+            const autoStatusEl = document.getElementById('autoStatus');
+            const autoDescEl = document.getElementById('autoDesc');
+            const upgradeAutoEl = document.getElementById('upgradeAuto');
+
+            const modalOverlay = document.getElementById('modalOverlay');
+            const modalStats = document.getElementById('modalStats');
+            const btnRestart = document.getElementById('btnRestart');
+            const btnContinue = document.getElementById('btnContinue');
+            const modalClose = document.getElementById('modalClose');
+
+            // ===== 游戏数据 =====
+            let times = 0;
+            let frontCount = 0;
+            let backCount = 0;
+
+            let currentTimes = 0;
+            let currentFrontCount = 0;
+            let currentBackCount = 0;
+
+            let statsRecordsData = [];
+
+            let combo = 0;
+            let totalScore = 0;
+            let currentScore = 0;
+
+            let probLevel = 0;
+            let probCost = 2;
+            let currentProb = 0.2;
+
+            let speedLevel = 0;
+            let speedCost = 2;
+            let currentFlipTime = MAX_FLIP_TIME;
+
+            let multiplierLevel = 0;
+            let multiplierCost = 2;
+            let currentMultiplier = INITIAL_MULTIPLIER;
+
+            let autoLevel = 0;
+            let autoCost = AUTO_INITIAL_COST;
+            let autoTimerId = null;
+            let isAutoRunning = false;
+
+            let clutchShown = false;
+            let gameCompleted = false;
+            let gameStartTime = Date.now();
+
+            let currentFlipIsAuto = false;
+
+            // ===== 更新显示 =====
+            function updateStatusPanel() {
+                statTimes.textContent = times;
+                statFront.textContent = frontCount;
+                statBack.textContent = backCount;
+                const prob = times > 0 ? (frontCount / times * 100) : 0;
+                statProb.textContent = prob.toFixed(1) + '%';
+
+                statCurrentTimes.textContent = currentTimes;
+                statCurrentFront.textContent = currentFrontCount;
+                statCurrentBack.textContent = currentBackCount;
+            }
+
+            function updateComboDisplay() {
+                comboDisplay.textContent = combo;
+                const progress = Math.min(combo / WIN_TARGET, 1) * 100;
+                comboBar.style.width = progress + '%';
+                if (combo >= WIN_TARGET) {
+                    comboBox.classList.add('win');
+                } else {
+                    comboBox.classList.remove('win');
+                }
+            }
+
+            function updateScoreDisplay() {
+                totalScoreEl.textContent = totalScore;
+                currentScoreEl.textContent = currentScore;
+            }
+
+            function updateLogCounter() {
+                const count = logArea.children.length;
+                logCounter.textContent = `${count} 条`;
+            }
+
+            function updateProbDisplay() {
+                probDisplay.textContent = (currentProb * 100).toFixed(0) + '%';
+            }
+
+            function updateUpgradeDisplay() {
+                probCostEl.textContent = probCost;
+                probLevelEl.textContent = `LV. ${probLevel}`;
+                const probProgressVal = currentProb / MAX_PROB * 100;
+                probProgress.style.width = Math.min(probProgressVal, 100) + '%';
+                if (currentProb >= MAX_PROB) {
+                    probMaxEl.style.display = 'block';
+                    upgradeProbEl.classList.add('disabled');
+                } else {
+                    probMaxEl.style.display = 'none';
+                    upgradeProbEl.classList.remove('disabled');
+                    if (totalScore < probCost) upgradeProbEl.classList.add('disabled');
+                    else upgradeProbEl.classList.remove('disabled');
+                }
+
+                speedCostEl.textContent = speedCost;
+                speedLevelEl.textContent = `LV. ${speedLevel}`;
+                const speedProgressVal = (MAX_FLIP_TIME - currentFlipTime) / (MAX_FLIP_TIME - MIN_FLIP_TIME) * 100;
+                speedProgress.style.width = Math.min(speedProgressVal, 100) + '%';
+                if (currentFlipTime <= MIN_FLIP_TIME) {
+                    speedMaxEl.style.display = 'block';
+                    upgradeSpeedEl.classList.add('disabled');
+                } else {
+                    speedMaxEl.style.display = 'none';
+                    upgradeSpeedEl.classList.remove('disabled');
+                    if (totalScore < speedCost) upgradeSpeedEl.classList.add('disabled');
+                    else upgradeSpeedEl.classList.remove('disabled');
+                }
+
+                multiplierCostEl.textContent = multiplierCost;
+                multiplierLevelEl.textContent = `LV. ${multiplierLevel}`;
+                const multiplierProgressVal = (currentMultiplier - INITIAL_MULTIPLIER) / (MAX_MULTIPLIER - INITIAL_MULTIPLIER) *
+                100;
+                multiplierProgress.style.width = Math.min(multiplierProgressVal, 100) + '%';
+                if (currentMultiplier >= MAX_MULTIPLIER) {
+                    multiplierMaxEl.style.display = 'block';
+                    upgradeMultiplierEl.classList.add('disabled');
+                } else {
+                    multiplierMaxEl.style.display = 'none';
+                    upgradeMultiplierEl.classList.remove('disabled');
+                    if (totalScore < multiplierCost) upgradeMultiplierEl.classList.add('disabled');
+                    else upgradeMultiplierEl.classList.remove('disabled');
+                }
+
+                autoCostEl.textContent = autoCost;
+                autoLevelEl.textContent = `LV. ${autoLevel}`;
+
+                const maxAutoLevel = Math.floor((AUTO_INITIAL_INTERVAL - AUTO_MIN_INTERVAL) / AUTO_STEP) + 1;
+                const autoProgressVal = autoLevel / maxAutoLevel * 100;
+                autoProgress.style.width = Math.min(autoProgressVal, 100) + '%';
+
+                if (autoLevel >= maxAutoLevel) {
+                    autoMaxEl.style.display = 'block';
+                    upgradeAutoEl.classList.add('disabled');
+                    autoStatusEl.textContent = '✅ 已满级 (0s/次)';
+                } else if (autoLevel === 0) {
+                    autoMaxEl.style.display = 'none';
+                    upgradeAutoEl.classList.remove('disabled');
+                    autoStatusEl.textContent = '⚪ 未开启';
+                    autoDescEl.textContent = 'LV.1 → 10s/次';
+                    if (totalScore < autoCost) upgradeAutoEl.classList.add('disabled');
+                    else upgradeAutoEl.classList.remove('disabled');
+                } else {
+                    autoMaxEl.style.display = 'none';
+                    upgradeAutoEl.classList.remove('disabled');
+                    const currentInterval = AUTO_INITIAL_INTERVAL - (autoLevel - 1) * AUTO_STEP;
+                    autoStatusEl.textContent = `▶ ${currentInterval.toFixed(1)}s/次`;
+                    autoDescEl.textContent = `每次 -${AUTO_STEP}s`;
+                    if (totalScore < autoCost) upgradeAutoEl.classList.add('disabled');
+                    else upgradeAutoEl.classList.remove('disabled');
+                }
+
+                if (gameCompleted) {
+                    upgradeProbEl.classList.add('disabled');
+                    upgradeSpeedEl.classList.add('disabled');
+                    upgradeMultiplierEl.classList.add('disabled');
+                    upgradeAutoEl.classList.add('disabled');
+                }
+            }
+
+            function updateStatsRecords() {
+                let html = '';
+
+                const currentProbVal = currentTimes > 0 ? (currentFrontCount / currentTimes * 100) : 0;
+                const targetDisplay = (currentProb * 100).toFixed(0);
+                html += `
+                    <div class="stat-record current-record">
+                        <span class="record-prob">概率 ${targetDisplay}%</span>
+                        <span class="record-count">(${currentTimes}次，当前)</span>
+                        <span class="record-detail">${currentProbVal.toFixed(1)}%</span>
+                    </div>
+                `;
+
+                if (statsRecordsData.length === 0) {
+                    html += `<div class="stat-empty">暂无历史记录</div>`;
+                } else {
+                    statsRecordsData.forEach(record => {
+                        const probPercent = (record.actualProb * 100).toFixed(1);
+                        html += `
+                            <div class="stat-record">
+                                <span class="record-prob">概率 ${record.targetProb}%</span>
+                                <span class="record-count">(${record.times}次)</span>
+                                <span class="record-detail">${probPercent}%</span>
+                            </div>
+                        `;
+                    });
+                }
+
+                statsRecords.innerHTML = html;
+            }
+
+            function recordCurrentStats() {
+                if (currentTimes === 0) return;
+                const actualProb = currentFrontCount / currentTimes;
+                const targetProb = (currentProb * 100).toFixed(0);
+                statsRecordsData.push({
+                    targetProb: targetProb,
+                    actualProb: actualProb,
+                    times: currentTimes,
+                    fronts: currentFrontCount,
+                    backs: currentBackCount
+                });
+                if (statsRecordsData.length > 50) {
+                    statsRecordsData.shift();
+                }
+                updateStatsRecords();
+            }
+
+            // ===== 自动点击逻辑 =====
+            function startAutoClick() {
+                stopAutoClick();
+                if (autoLevel === 0) return;
+                if (gameCompleted) return;
+
+                const interval = AUTO_INITIAL_INTERVAL - (autoLevel - 1) * AUTO_STEP;
+                if (interval < 0) return;
+
+                isAutoRunning = true;
+
+                function doAutoFlip() {
+                    if (!isAutoRunning || gameCompleted) {
+                        stopAutoClick();
+                        return;
+                    }
+                    currentFlipIsAuto = true;
+                    flipCoin();
+                    if (!gameCompleted) {
+                        const currentInterval = AUTO_INITIAL_INTERVAL - (autoLevel - 1) * AUTO_STEP;
+                        autoTimerId = setTimeout(doAutoFlip, currentInterval * 1000);
+                    } else {
+                        stopAutoClick();
+                    }
+                }
+
+                setTimeout(doAutoFlip, 100);
+            }
+
+            function stopAutoClick() {
+                isAutoRunning = false;
+                if (autoTimerId) {
+                    clearTimeout(autoTimerId);
+                    autoTimerId = null;
+                }
+            }
+
+            // ===== 通关弹窗 =====
+            function showVictoryModal() {
+                if (gameCompleted) return;
+                gameCompleted = true;
+                stopAutoClick();
+
+                const elapsedSeconds = (Date.now() - gameStartTime) / 1000;
+
+                let intervalStatsHtml = '';
+                const sortedRecords = [...statsRecordsData];
+                const currentProbVal = currentTimes > 0 ? (currentFrontCount / currentTimes * 100) : 0;
+                const currentTarget = (currentProb * 100).toFixed(0);
+                sortedRecords.push({
+                    targetProb: currentTarget,
+                    actualProb: currentTimes > 0 ? currentFrontCount / currentTimes : 0,
+                    times: currentTimes,
+                    fronts: currentFrontCount,
+                    backs: currentBackCount,
+                    isCurrent: true
+                });
+
+                sortedRecords.forEach(record => {
+                    const probPercent = (record.actualProb * 100).toFixed(1);
+                    const isCur = record.isCurrent || false;
+                    intervalStatsHtml += `
+                        <div class="stat-row full">
+                            <span class="stat-label">概率${record.targetProb}%区间${isCur ? ' (当前)' : ''}</span>
+                            <span class="stat-value">${probPercent}% (${record.fronts}/${record.times})</span>
+                        </div>
+                    `;
+                });
+
+                modalStats.innerHTML = `
+                    <div class="stat-row full">
+                        <span class="stat-label">总抛硬币次数</span>
+                        <span class="stat-value">${times}</span>
+                    </div>
+                    <div class="stat-row full">
+                        <span class="stat-label">通关时间</span>
+                        <span class="stat-value">${elapsedSeconds.toFixed(1)}秒</span>
+                    </div>
+                    <div class="stat-row full">
+                        <span class="stat-label">最终正面概率</span>
+                        <span class="stat-value gold">${(currentProb * 100).toFixed(0)}%</span>
+                    </div>
+                    <div class="stat-row full">
+                        <span class="stat-label">总实际正面率</span>
+                        <span class="stat-value gold">${times > 0 ? (frontCount / times * 100).toFixed(1) : 0}%</span>
+                    </div>
+                    <div class="stat-row full" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:4px;">
+                        <span class="stat-label" style="color:rgba(255,215,0,0.5); font-size:11px;">📊 各概率区间统计</span>
+                    </div>
+                    ${intervalStatsHtml}
+                    <div class="stat-row full" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:4px;">
+                        <span class="stat-label">正面次数</span>
+                        <span class="stat-value green">${frontCount}</span>
+                    </div>
+                    <div class="stat-row full">
+                        <span class="stat-label">反面次数</span>
+                        <span class="stat-value red">${backCount}</span>
+                    </div>
+                    <div class="stat-row full">
+                        <span class="stat-label">最终积分</span>
+                        <span class="stat-value gold" style="font-size:18px;">${totalScore.toLocaleString()}</span>
+                    </div>
+                `;
+
+                modalOverlay.classList.add('active');
+                updateUpgradeDisplay();
+            }
+
+            // ===== 重新开始 =====
+            function resetGame() {
+                stopAutoClick();
+
+                times = 0;
+                frontCount = 0;
+                backCount = 0;
+                currentTimes = 0;
+                currentFrontCount = 0;
+                currentBackCount = 0;
+                statsRecordsData = [];
+                combo = 0;
+                totalScore = 0;
+                currentScore = 0;
+                clutchShown = false;
+                gameCompleted = false;
+
+                probLevel = 0;
+                probCost = 2;
+                currentProb = 0.2;
+
+                speedLevel = 0;
+                speedCost = 2;
+                currentFlipTime = MAX_FLIP_TIME;
+
+                multiplierLevel = 0;
+                multiplierCost = 2;
+                currentMultiplier = INITIAL_MULTIPLIER;
+
+                autoLevel = 0;
+                autoCost = AUTO_INITIAL_COST;
+                isAutoRunning = false;
+                if (autoTimerId) {
+                    clearTimeout(autoTimerId);
+                    autoTimerId = null;
+                }
+
+                gameStartTime = Date.now();
+
+                logArea.innerHTML = '';
+                updateLogCounter();
+
+                updateProbDisplay();
+                updateComboDisplay();
+                updateStatusPanel();
+                updateScoreDisplay();
+                updateUpgradeDisplay();
+                updateStatsRecords();
+
+                currentAngle = 0;
+                mover.style.transform = 'translateY(0px)';
+                rotator.style.transform = 'rotateX(0deg)';
+                frontText.textContent = '正';
+                backText.textContent = '反';
+                shadow.classList.add('hidden');
+
+                modalOverlay.classList.remove('active');
+
+                console.log('游戏已重置');
+            }
+
+            // ===== 继续游戏 =====
+            function continueGame() {
+                modalOverlay.classList.remove('active');
+                gameCompleted = false;
+                updateUpgradeDisplay();
+                if (autoLevel > 0) {
+                    startAutoClick();
+                }
+                console.log('继续游戏，gameCompleted 已重置为 false');
+            }
+
+            btnRestart.addEventListener('click', resetGame);
+            btnContinue.addEventListener('click', continueGame);
+            modalClose.addEventListener('click', continueGame);
+            modalOverlay.addEventListener('click', function(e) {
+                if (e.target === modalOverlay) {
+                    continueGame();
+                }
+            });
+
+            // ===== 升级函数 =====
+            function upgradeProbability(e) {
+                if (e) e.stopPropagation();
+                if (currentProb >= MAX_PROB) return;
+                if (totalScore < probCost) return;
+
+                recordCurrentStats();
+
+                totalScore -= probCost;
+                updateScoreDisplay();
+
+                probLevel++;
+                currentProb = Math.min(currentProb + PROB_STEP, MAX_PROB);
+                probCost = Math.floor(probCost * 2);
+
+                currentTimes = 0;
+                currentFrontCount = 0;
+                currentBackCount = 0;
+                clutchShown = false;
+
+                updateProbDisplay();
+                updateUpgradeDisplay();
+                updateStatusPanel();
+                updateStatsRecords();
+
+                addSystemLog(`升级正面概率 → ${(currentProb * 100).toFixed(0)}%`);
+            }
+
+            function upgradeSpeed(e) {
+                if (e) e.stopPropagation();
+                if (currentFlipTime <= MIN_FLIP_TIME) return;
+                if (totalScore < speedCost) return;
+
+                totalScore -= speedCost;
+                updateScoreDisplay();
+
+                speedLevel++;
+                currentFlipTime = Math.max(currentFlipTime - SPEED_STEP, MIN_FLIP_TIME);
+                speedCost = Math.floor(speedCost * 2);
+
+                updateUpgradeDisplay();
+                addSystemLog(`缩短翻转时间 → ${currentFlipTime.toFixed(2)}s`);
+            }
+
+            function upgradeMultiplier(e) {
+                if (e) e.stopPropagation();
+                if (currentMultiplier >= MAX_MULTIPLIER) return;
+                if (totalScore < multiplierCost) return;
+
+                totalScore -= multiplierCost;
+                updateScoreDisplay();
+
+                multiplierLevel++;
+                currentMultiplier = Math.min(currentMultiplier + MULTIPLIER_STEP, MAX_MULTIPLIER);
+                multiplierCost = Math.floor(multiplierCost * 2);
+
+                updateUpgradeDisplay();
+                addSystemLog(`升级正面倍率 → ${currentMultiplier.toFixed(1)}x`);
+            }
+
+            // ===== 升级自动点击（修复：只显示一条日志） =====
+            function upgradeAuto(e) {
+                if (e) e.stopPropagation();
+
+                const maxAutoLevel = Math.floor((AUTO_INITIAL_INTERVAL - AUTO_MIN_INTERVAL) / AUTO_STEP) + 1;
+                if (autoLevel >= maxAutoLevel) return;
+                if (totalScore < autoCost) return;
+
+                // 记录升级前的等级，用于判断是否是第一次开启
+                const wasLevelZero = (autoLevel === 0);
+
+                totalScore -= autoCost;
+                updateScoreDisplay();
+
+                autoLevel++;
+                autoCost = Math.floor(autoCost * AUTO_COST_MULTIPLIER);
+
+                const currentInterval = AUTO_INITIAL_INTERVAL - (autoLevel - 1) * AUTO_STEP;
+
+                updateUpgradeDisplay();
+
+                // 根据是否是第一次开启显示不同的日志
+                if (wasLevelZero) {
+                    // 第一次开启：显示"已启动"
+                    addSystemLog(`🤖 自动点击已启动 (${currentInterval.toFixed(1)}s/次)`);
+                } else {
+                    // 后续升级：显示"已升级"
+                    addSystemLog(`🤖 自动点击升级 → ${currentInterval.toFixed(1)}s/次`);
+                }
+
+                // 启动或重启自动点击
+                if (autoLevel === 1) {
+                    startAutoClick();
+                } else if (isAutoRunning) {
+                    startAutoClick();
+                }
+            }
+
+            upgradeProbEl.addEventListener('click', upgradeProbability);
+            upgradeSpeedEl.addEventListener('click', upgradeSpeed);
+            upgradeMultiplierEl.addEventListener('click', upgradeMultiplier);
+            upgradeAutoEl.addEventListener('click', upgradeAuto);
+
+            // ===== 日志函数 =====
+            function addSystemLog(message) {
+                const entry = document.createElement('div');
+                entry.className = 'log-entry heads';
+                entry.style.background = 'rgba(255, 215, 0, 0.15)';
+                entry.style.borderColor = 'rgba(255, 215, 0, 0.2)';
+
+                const text = document.createElement('span');
+                text.className = 'log-text';
+                text.textContent = `⭐ ${message}`;
+                text.style.color = '#FFD700';
+
+                const delBtn = document.createElement('button');
+                delBtn.className = 'log-delete';
+                delBtn.textContent = '✕';
+                delBtn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    entry.classList.add('removing');
+                    setTimeout(() => {
+                        if (entry.parentNode) {
+                            entry.remove();
+                            updateLogCounter();
+                        }
+                    }, 300);
+                });
+
+                entry.appendChild(text);
+                entry.appendChild(delBtn);
+                logArea.appendChild(entry);
+                updateLogCounter();
+                logArea.scrollTop = logArea.scrollHeight;
+            }
+
+            function addClutchLog() {
+                const entry = document.createElement('div');
+                entry.className = 'log-entry clutch';
+
+                const text = document.createElement('span');
+                text.className = 'log-text';
+                text.textContent = '⚡ 成败在此一举 ⚡';
+
+                const delBtn = document.createElement('button');
+                delBtn.className = 'log-delete';
+                delBtn.textContent = '✕';
+                delBtn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    entry.classList.add('removing');
+                    setTimeout(() => {
+                        if (entry.parentNode) {
+                            entry.remove();
+                            updateLogCounter();
+                        }
+                    }, 300);
+                });
+
+                entry.appendChild(text);
+                entry.appendChild(delBtn);
+                logArea.appendChild(entry);
+                updateLogCounter();
+                logArea.scrollTop = logArea.scrollHeight;
+            }
+
+            // ===== 积分公式 =====
+            function calcScore(comboCount, multiplier) {
+                if (comboCount === 0) return 0;
+                return multiplier * Math.pow(2, comboCount - 1);
+            }
+
+            // ===== 获取本次实际概率 =====
+            function getActualProb() {
+                if (combo === 9 && !clutchShown) {
+                    clutchShown = true;
+                    addClutchLog();
+                    return Math.max(0, currentProb - CLUTCH_PENALTY);
+                }
+                if (combo >= WIN_TARGET) {
+                    return currentProb;
+                }
+                return currentProb;
+            }
+
+            // ===== 添加日志条目 =====
+            function addLogEntry(isHeads, comboCount, earnedScore, usedProb, isAuto) {
+                times++;
+                currentTimes++;
+
+                if (isHeads) {
+                    frontCount++;
+                    currentFrontCount++;
+                    totalScore += earnedScore;
+                    currentScore = earnedScore;
+                } else {
+                    backCount++;
+                    currentBackCount++;
+                    currentScore = 0;
+                }
+                updateStatusPanel();
+                updateScoreDisplay();
+                updateUpgradeDisplay();
+                updateStatsRecords();
+
+                const entry = document.createElement('div');
+                let className = `log-entry ${isHeads ? 'heads' : 'tails'}`;
+                if (isAuto) {
+                    className += ' auto';
+                }
+                entry.className = className;
+
+                let probNote = '';
+                if (comboCount === 9 && usedProb !== undefined) {
+                    probNote = ` (概率${(usedProb * 100).toFixed(0)}%)`;
+                }
+
+                const autoTag = isAuto ? ' 🤖' : '';
+                const scoreText = isHeads ? `+${earnedScore}分` : '+0分';
+                const text = document.createElement('span');
+                text.className = 'log-text';
+                text.textContent = `第${times}次：${isHeads ? '正面' : '反面'}，连击x${comboCount}${probNote} ${scoreText}${autoTag}`;
+
+                const delBtn = document.createElement('button');
+                delBtn.className = 'log-delete';
+                delBtn.textContent = '✕';
+                delBtn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    entry.classList.add('removing');
+                    setTimeout(() => {
+                        if (entry.parentNode) {
+                            entry.remove();
+                            recalcAllDataFromLogs();
+                            updateLogCounter();
+                            updateStatusPanel();
+                            updateUpgradeDisplay();
+                            updateStatsRecords();
+                        }
+                    }, 300);
+                });
+
+                entry.appendChild(text);
+                entry.appendChild(delBtn);
+                logArea.appendChild(entry);
+                updateLogCounter();
+
+                logArea.scrollTop = logArea.scrollHeight;
+
+                if (comboCount >= WIN_TARGET && isHeads && !gameCompleted) {
+                    setTimeout(showVictoryModal, 500);
+                }
+            }
+
+            // ===== 从日志重新计算所有数据 =====
+            function recalcAllDataFromLogs() {
+                let tempTimes = 0;
+                let tempFront = 0;
+                let tempBack = 0;
+                let tempScore = 0;
+                let tempCombo = 0;
+                let tempCurrentTimes = 0;
+                let tempCurrentFront = 0;
+                let tempCurrentBack = 0;
+
+                const entries = logArea.querySelectorAll('.log-entry');
+
+                entries.forEach(entry => {
+                    const isHeads = entry.classList.contains('heads');
+                    const isSystem = entry.style.background === 'rgba(255, 215, 0, 0.15)';
+                    const isClutch = entry.classList.contains('clutch');
+                    if (isSystem || isClutch) return;
+
+                    tempTimes++;
+                    if (isHeads) {
+                        tempFront++;
+                        tempCombo++;
+                        tempScore += calcScore(tempCombo, currentMultiplier);
+                    } else {
+                        tempBack++;
+                        tempCombo = 0;
+                    }
+                });
+
+                times = tempTimes;
+                frontCount = tempFront;
+                backCount = tempBack;
+                totalScore = tempScore;
+
+                for (let i = entries.length - 1; i >= 0; i--) {
+                    const entry = entries[i];
+                    const isSystem = entry.style.background === 'rgba(255, 215, 0, 0.15)';
+                    const isClutch = entry.classList.contains('clutch');
+                    if (isSystem || isClutch) break;
+                    const isHeads = entry.classList.contains('heads');
+                    tempCurrentTimes++;
+                    if (isHeads) {
+                        tempCurrentFront++;
+                    } else {
+                        tempCurrentBack++;
+                    }
+                }
+
+                currentTimes = tempCurrentTimes;
+                currentFrontCount = tempCurrentFront;
+                currentBackCount = tempCurrentBack;
+            }
+
+            // ===== 翻转参数 =====
+            let isAnimating = false;
+            let animationId = null;
+
+            const STEP_ANGLE = 360;
+            const STEP_DURATION = 300;
+
+            let currentAngle = 0;
+
+            function getParabolaY(t) {
+                const peak = -140;
+                return 4 * peak * (t - t * t);
+            }
+
+            function getShadowScale(y) {
+                const maxScale = 1.0;
+                const minScale = 0.4;
+                const ratio = Math.abs(y) / 140;
+                return maxScale - (maxScale - minScale) * ratio;
+            }
+
+            // ===== flipCoin =====
+            function flipCoin() {
+                if (isAnimating) return;
+
+                const isAuto = currentFlipIsAuto;
+                currentFlipIsAuto = false;
+
+                frontText.textContent = '';
+                backText.textContent = '';
+
+                shadow.classList.remove('hidden');
+
+                const actualProb = getActualProb();
+                const rand = Math.random();
+                const isFront = rand < actualProb;
+                const result = isFront ? '正' : '反';
+                const isClutchRound = (combo === 9);
+
+                if (isFront) {
+                    combo++;
+                    if (combo > WIN_TARGET) combo = WIN_TARGET;
+                } else {
+                    combo = 0;
+                    clutchShown = false;
+                }
+                updateComboDisplay();
+
+                const currentCombo = combo;
+                const isHeads = isFront;
+
+                let earnedScore = 0;
+                if (isHeads) {
+                    earnedScore = calcScore(currentCombo, currentMultiplier);
+                }
+
+                const totalSteps = Math.max(2, Math.floor(currentFlipTime / (STEP_DURATION / 1000)));
+
+                const totalDuration = totalSteps * STEP_DURATION;
+                const startTime = performance.now();
+                const startAngle = currentAngle;
+                const totalAngleDelta = totalSteps * STEP_ANGLE;
+
+                isAnimating = true;
+
+                frontText.textContent = result;
+                backText.textContent = (result === '正') ? '反' : '正';
+
+                function animateFrame(timestamp) {
+                    const elapsed = timestamp - startTime;
+                    const progress = Math.min(elapsed / totalDuration, 1);
+
+                    const y = getParabolaY(progress);
+                    mover.style.transform = `translateY(${y}px)`;
+
+                    const angle = startAngle + totalAngleDelta * progress;
+                    rotator.style.transform = `rotateX(${angle}deg)`;
+                    currentAngle = angle;
+
+                    const shadowScale = getShadowScale(y);
+                    shadow.style.transform = `scaleX(${shadowScale})`;
+                    shadow.style.opacity = 0.15 + 0.25 * (1 - Math.abs(y) / 140);
+
+                    if (progress < 1) {
+                        animationId = requestAnimationFrame(animateFrame);
+                    } else {
+                        isAnimating = false;
+                        animationId = null;
+                        shadow.classList.add('hidden');
+
+                        if (combo >= WIN_TARGET) {
+                            clutchShown = false;
+                        }
+
+                        addLogEntry(isHeads, currentCombo, earnedScore, isClutchRound ? actualProb : undefined, isAuto);
+                    }
+                }
+
+                animationId = requestAnimationFrame(animateFrame);
+            }
+
+            // ===== 手动点击 =====
+            container.addEventListener('click', function(e) {
+                currentFlipIsAuto = false;
+                flipCoin();
+            });
+
+            // ===== 初始状态 =====
+            frontText.textContent = '正';
+            backText.textContent = '反';
+            currentAngle = 0;
+            mover.style.transform = 'translateY(0px)';
+            rotator.style.transform = 'rotateX(0deg)';
+            shadow.classList.add('hidden');
+            combo = 0;
+            clutchShown = false;
+            gameCompleted = false;
+            gameStartTime = Date.now();
+            currentFlipIsAuto = false;
+            updateProbDisplay();
+            updateComboDisplay();
+            updateStatusPanel();
+            updateScoreDisplay();
+            updateLogCounter();
+            updateUpgradeDisplay();
+            updateStatsRecords();
+
+            console.log(`抛硬币已加载。翻转时间: ${currentFlipTime.toFixed(2)}s, 倍率: ${currentMultiplier.toFixed(1)}x`);
+            console.log('连击9次时，正面概率减少40%（仅本次）');
+            console.log('🤖 自动点击: LV.0 未开启，升级需要10积分，每次×3');
+        })();
+    </script>
+</body>
+</html>
