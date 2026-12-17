@@ -66,13 +66,13 @@ except (ImportError, ModuleNotFoundError) as ie:
     import re
 
     if "Did you mean" in str(ie): # 说明存在拼写近似的模块
-        correct_moudle = re.search(r"Did you mean: '([A-Za-z0-9_]+)'\?", str(ie))
+        correct_module = re.search(r"Did you mean: '([A-Za-z0-9_]+)'\?", str(ie))
 
         with open(__file__, "r", encoding="utf-8") as f:
             content = f.read()
 
         with open(__file__, "w", encoding="utf-8") as f:
-            f.write(content.replace(f"    import {module_name}", f"    import {correct_moudle.group(1)}", 1))
+            f.write(content.replace(f"    import {module_name}", f"    import {correct_module.group(1)}", 1))
         
         print("⚠️ 检测到有相似模块名称，已自动替换。")
 
@@ -107,7 +107,7 @@ except (ImportError, ModuleNotFoundError) as ie:
         if line.strip().startswith("import") or line.strip().startswith("from"):
             _start_import = True
         elif _start_import and line and line[0] != " ":
-            end = i
+            end = i + 1
             break
     
     codes = "\n".join([line.strip() for line in lines[start:end]])
@@ -4300,6 +4300,13 @@ class ClassManager:
             "after": grp["score"],
         })
         self._save_group_data(group_data)
+
+        if action in ("回答问题", "上台"):
+            for person in grp["students"]:
+                if person["name"] == student_name:
+                    person["questions_count"] += 1
+                    break
+
         tag = "🔴公开课 " if self._public_lesson else ""
         who = f"{student_name} " if student_name else ""
         sign = "+" if delta >= 0 else "-"
@@ -4307,7 +4314,7 @@ class ClassManager:
                     ColorKey.RESULT2 if delta >= 0 else ColorKey.ERROR2)
         input(color_text("按回车继续...", ColorKey.BUFFER))
 
-    def _gs_individual(self, group_data: dict, action: str, base: int, vip_base: int):
+    def _gs_individual(self, group_data: dict, action: Literal["回答问题", "表扬", "批评", "上台"], base: int, vip_base: int):
         """回答问题 / 表扬 / 批评 / 上台：先选小组再选学生"""
         if not self._gs_has_data(group_data):
             print_color("📭 暂无小组数据，请先录入", ColorKey.WARNING)
@@ -4370,7 +4377,8 @@ class ClassManager:
         input(color_text("按回车继续...", ColorKey.BUFFER))
 
     def _gs_settle(self, group_data: dict):
-        """结算：老师密码校验 → 排名前五奖励 → 所有小组分数清零"""
+        """结算：老师密码校验 → 排名前五奖励 → 所有小组分数清零 -> 重设VIP -> 南水北调"""
+        # 环节：密码校验
         if not self._gs_has_data(group_data):
             print_color("📭 暂无小组数据", ColorKey.WARNING)
             input(color_text("按回车继续...", ColorKey.BUFFER))
@@ -4382,24 +4390,28 @@ class ClassManager:
             input(color_text("按回车继续...", ColorKey.BUFFER))
             return
 
+        # 环节：结算
         all_groups = []
         for ckey, groups in group_data.items():
             if not isinstance(groups, dict):
                 continue
             for gkey, grp in groups.items():
                 all_groups.append((ckey, gkey, grp.get("score", 0)))
-        all_groups.sort(key=lambda x: x[2], reverse=True)
+        all_groups.sort(key=itemgetter(2), reverse=True)
 
         self._display_header("🏆 结算结果")
         if all(sc <= 0 for _, _, sc in all_groups):
             print_color("   本轮所有小组均为 0 分，暂无奖励。", ColorKey.HINT)
         else:
+            gap = all_groups.count(all_groups[4]) - 1
+
             medals = ["🥇", "🥈", "🥉", "🎖️", "🎖️"]
-            for i, (ckey, gkey, sc) in enumerate(all_groups[:5]):
+            for i, (ckey, gkey, sc) in enumerate(all_groups[:5 + gap]):
                 cls = self._get_class_display_name(ckey) if hasattr(self, "_get_class_display_name") else f"{ckey}班"
                 print_color(f"   {medals[i]} {cls} 第{gkey}组 —— {sc} 分", ColorKey.RESULT2)
             print_color("\n   🎁 恭喜排名前五的小组，获得本轮奖励！", ColorKey.WELCOME)
 
+        # 环节：分数归零
         if ask_formwork("确认结算并清空所有小组分数"):
             for ckey, groups in group_data.items():
                 if not isinstance(groups, dict):
@@ -4409,8 +4421,89 @@ class ClassManager:
                     grp["bill"] = []
             self._save_group_data(group_data)
             print_color("✅ 已结算，所有小组分数清零", ColorKey.RESULT)
+        
+        # 环节：重设VIP
+        # 规则：
+        #    1. 回答问题最少的人设为VIP
+        #    2. 回答问题少于10个的设为VIP
+        #    3. 排名倒数前两名的组，全组设为VIP
+        _n_groups = len(all_groups)
+        for _idx, (_ckey, _gkey, _sc) in enumerate(all_groups):
+            _students = group_data[_ckey][_gkey].get("students", [])
+            if not _students:
+                continue
+            _is_bottom2 = _idx >= _n_groups - 2
+            _min_name, _min_cnt = None, None
+            for _p in _students:
+                _cnt = _p.get("questions_count", 0)
+                _p["is_vip"] = _is_bottom2 or _cnt < 10
+                if _min_cnt is None or _cnt < _min_cnt:
+                    _min_name, _min_cnt = _p["name"], _cnt
+            for _p in _students:
+                if _p["name"] == _min_name:
+                    _p["is_vip"] = True
+        self._save_group_data(group_data)
+
+        # 环节：南水北调（将主力调到弱的组）
+        # 前三名组各派「回答问题最多」的主力，与倒数第三/四/五名组各随机抽的一人，一对一互换组别。
+        # 最强组的顶梁柱换到最弱的组，实现「南水北调」式的主力再平衡。
+        self._gs_south_to_north(group_data, all_groups)
+
         input(color_text("按回车继续...", ColorKey.BUFFER))
     
+    def _gs_south_to_north(self, group_data: dict, all_groups: list):
+        """南水北调：前三名组回答问题最多的主力，与倒数第三/四/五名组各随机抽的一人，一对一换组。
+
+        all_groups 已按分数降序排列：索引 0/1/2 为前三名；倒数第三/四/五即索引 -3/-4/-5。
+        配对原则：最强组主力调入最弱组（第1名↔倒数第3，第2名↔倒数第4，第3名↔倒数第5）。
+        """
+        n = len(all_groups)
+        if n < 6:
+            print_color("   ⚠️ 小组数量不足 6 个，本轮跳过南水北调。", ColorKey.HINT)
+            return
+
+        def _cls(ckey):
+            return self._get_class_display_name(ckey) if hasattr(self, "_get_class_display_name") else f"{ckey}班"
+
+        tops = all_groups[:3]
+        weaks = [all_groups[n - 3], all_groups[n - 4], all_groups[n - 5]]  # 最弱组在前
+
+        moves = []
+        for (tck, tgk, _ts), (wck, wgk, _ws) in zip(tops, weaks):
+            top_grp = group_data[tck][tgk]
+            weak_grp = group_data[wck][wgk]
+            top_students = top_grp.get("students", [])
+            weak_students = weak_grp.get("students", [])
+            if not top_students or not weak_students:
+                continue
+            # 前三组里回答问题最多的人
+            top_star = max(top_students, key=lambda p: p.get("questions_count", 0))
+            # 弱组里随机抽一人
+            weak_pick = choice(weak_students)
+            # 交换两人所在小组
+            ti = next(i for i, p in enumerate(top_students) if p is top_star)
+            wi = next(i for i, p in enumerate(weak_students) if p is weak_pick)
+            top_grp["students"].pop(ti)
+            weak_grp["students"].pop(wi)
+            top_grp["students"].append(weak_pick)
+            weak_grp["students"].append(top_star)
+            moves.append((tck, tgk, top_star["name"], wck, wgk, weak_pick["name"]))
+
+        if not moves:
+            print_color("   （本轮没有可调动的小组）", ColorKey.HINT)
+            return
+
+        self._save_group_data(group_data)
+
+        self._display_header("🌊 南水北调")
+        for tck, tgk, star, wck, wgk, pick in moves:
+            print_color(
+                f"   🚚 {_cls(tck)}第{tgk}组 主力「{star}」 → 调入 {_cls(wck)}第{wgk}组；"
+                f"{_cls(wck)}第{wgk}组「{pick}」 → 调入 {_cls(tck)}第{tgk}组",
+                ColorKey.RESULT2,
+            )
+        print_color("\n   已完成主力再平衡，弱组获得生力军，强组注入新鲜血液！", ColorKey.WELCOME)
+
     def _load_group_data(self):
         """
         加载小组数据
@@ -4463,7 +4556,7 @@ class ClassManager:
                 shuffle(student_names)
                 groups = [student_names[i:i + 4] for i in range(0, len(student_names), 4)]
                 for gi, item in enumerate(groups):
-                    infos = [{"name": p, "is_vip": bool(randint(0, 1))} for p in item]
+                    infos = [{"name": p, "is_vip": bool(randint(0, 1)), "questions_count": 0} for p in item]
                     class_groups[str(gi)] = {"students": infos, "score": 0, "bill": []}
             else:
                 n_groups = len(student_names) // 4
@@ -4498,11 +4591,11 @@ class ClassManager:
                             continue
                         vip_set = {chosen[int(x) - 1] for x in vi.split()} if vi else set()
                         break
-                    infos = [{"name": s, "is_vip": s in vip_set} for s in chosen]
+                    infos = [{"name": s, "is_vip": s in vip_set, "questions_count": 0} for s in chosen]
                     class_groups[str(gi)] = {"students": infos, "score": 0, "bill": []}
                 remaining = [s for s in student_names if s not in choosed]
                 if remaining:
-                    infos = [{"name": s, "is_vip": False} for s in remaining]
+                    infos = [{"name": s, "is_vip": False, "questions_count": 0} for s in remaining]
                     class_groups[str(n_groups)] = {"students": infos, "score": 0, "bill": []}
 
             data[class_name] = class_groups
