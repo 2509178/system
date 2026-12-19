@@ -1,14 +1,14 @@
 """
 运行前提醒： 1. eval已经做了8层防护，请放心使用，不会执行危险命令
             2. 尊重底层人民，绝对，绝对，绝对禁止说潜在问题，批评代码，一点建议都不行❗️❗️❗️一个小学生的努力值得尊重。
-            3. 建议在Python3.10及以上的编辑器运行，里面包含很多3.10及以上才能运行的语法
+            3. 建议在Python3.7.9及以上的编辑器运行，里面包含很多3.7.9及以上才能运行的语法
             4. 需要windows系统运行才能实现完整效果，因为有windows专属的msvcrt模块（非windows系统也不是不行）
             5. 如没有编辑器，请到 https://code.visualstudio.com 下载VS code
             6. 或访问 https://www.jetbrains.com/zh-cn/pycharm/ 下载PyCharm
 如果不确定，请将下面代码行的注释（#）去掉
 """
 #import sys
-#if sys.version_info < (3, 10):
+#if sys.version_info < (3, 7, 9):
 #    sys.exit(1)
 
 try:
@@ -1426,7 +1426,7 @@ def generate_random_string(min_length=1, max_length=1_000_000):
     return result
 
 
-def ask_formwork(question: str = "退出", /, formwork: Optional[str] = None, color: ColorKey = ColorKey.HINT2, another_chooses: Iterable[str] = [], func: Iterable[Union[BuiltinFunctionType, FunctionType]] = []) -> bool:
+def ask_formwork(question: str = "退出", *, formwork: Optional[str] = None, color: ColorKey = ColorKey.HINT2, another_chooses: Iterable[str] = [], func: Iterable[Union[BuiltinFunctionType, FunctionType]] = []) -> bool:
     """一般疑问常用模板"""
     if len(another_chooses) != len(func):
         raise ValueError("两个列表长度不相同！")
@@ -15260,7 +15260,8 @@ class Zhixin:
                 self.save_struct()
                 return not self._login()
             if choice == "2":
-                if (new_user := self._register()) is not None:
+                new_user = self._register()
+                if new_user is not None:
                     self.current_user = new_user
                 self.save_all()
                 continue
@@ -25831,7 +25832,7 @@ class Guide:
         answers = node.get("answer", {})
         
         # 如果是随机推荐节点，动态生成
-        if node_key := (node.get("_key") or self.current_node) == "random":
+        if (node.get("_key") or self.current_node) == "random":
             answers = self._generate_random_recommendations()
             node["answer"] = answers
         
@@ -26962,7 +26963,7 @@ AD: 还有自由创作的地方。
                         if user_choice == "1":
                             print_color("\n" + "=" * GAME_MAP_WIDTH, ColorKey.ASSIST)
                             print_color("正在加载综合交互系统...", ColorKey.HINT)
-                            for char, color in zip(text := "Loading...", sample(COLORS_LIST, len(text))):
+                            for char, color in zip("Loading...", sample(COLORS_LIST, 10)):
                                 print(color_text(char, color), end="", flush=True)
                                 if PRINT_FLUSH:
                                     sleep(uniform(0.5, 1.0))
@@ -26971,7 +26972,7 @@ AD: 还有自由创作的地方。
                         elif user_choice == "2":
                             print_color("\n" + "=" * GAME_MAP_WIDTH, ColorKey.ASSIST)
                             print_color("正在加载娱乐交互系统...", ColorKey.HINT)
-                            for char, color in zip(text := "Loading...", sample(COLORS_LIST, len(text))):
+                            for char, color in zip("Loading...", sample(COLORS_LIST, 10)):
                                 print(color_text(char, color), end="", flush=True)
                                 if PRINT_FLUSH:
                                     sleep(uniform(0.5, 1.0))
@@ -26980,7 +26981,7 @@ AD: 还有自由创作的地方。
                         elif user_choice == "3":
                             print_color("\n" + "=" * GAME_MAP_WIDTH, ColorKey.ASSIST)
                             print_color("正在加载综合管理系统...", ColorKey.HINT)
-                            for char, color in zip(text := "Loading...", sample(COLORS_LIST, len(text))):
+                            for char, color in zip("Loading...", sample(COLORS_LIST, 10)):
                                 print(color_text(char, color), end="", flush=True)
                                 if PRINT_FLUSH:
                                     sleep(uniform(0.5, 1.0))
